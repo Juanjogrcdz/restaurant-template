@@ -1,0 +1,342 @@
+# Especificación Arquitectónica y Guía de Desarrollo — Plantilla Web para Restaurante (V1.1)
+
+> **Fuente única de verdad** técnica, funcional y arquitectónica del proyecto.
+> **Roles:** el usuario es el **Arquitecto de Software** (planeación, revisión de código, control de límites entre módulos, mantenimiento y escalabilidad). La IA actúa como **Desarrollador Senior Full-Stack** e implementa paso a paso bajo sus instrucciones, respetando las reglas de arquitectura, contratos y alcance aquí definidos.
+
+## Historial de versiones
+
+| Versión | Cambios |
+|---|---|
+| V1.0 | Especificación inicial. |
+| V1.1 | Zona horaria configurable y horarios que cruzan medianoche · código corto alfanumérico no adivinable · sin FK entre módulos · dinero en unidades mínimas enteras · bloqueo de pedidos con el local cerrado · estado `ENTREGADO` · matriz de permisos por rol · etiquetas gestionadas solo por seed · rate limiting · tests de integración · CI · caché de tema · pnpm. Ver §8. |
+
+---
+
+## 1. Contexto del Proyecto y Objetivos
+
+### 1.1 Propósito del producto
+Aplicación web **White-Label (Single-Tenant Configurable)** para restaurantes, diseñada como plantilla reutilizable y profesional para portafolio en GitHub. El motor de software está desacoplado de los datos de un negocio específico: al cambiar la configuración, el tema visual y los datos semilla (seed), la plantilla se adapta a cualquier restaurante **sin modificar el código fuente**.
+
+### 1.2 Escala y restricciones operativas
+- **Tráfico estimado:** máximo ~100 usuarios diarios, pico de ~30 simultáneos.
+- **Presupuesto:** objetivo $0 USD/mes en desarrollo y demostración (capas gratuitas), con capacidad de migrar a un servidor de ~$5–7 USD/mes sin cambiar código.
+- **Pagos (V1):** no se procesan pagos en línea. El cliente arma su pedido, el sistema lo registra con un código corto y redirige a WhatsApp con el resumen prellenado. El personal cobra por fuera y actualiza el estado desde el panel administrativo.
+
+### 1.3 Alcance V1 vs. V2
+- **V1 (actual):** información institucional, horarios, menú filtrable, carrito en navegador, pedidos con código corto + WhatsApp, consulta pública de estado y panel administrativo protegido.
+- **V2 (NO implementar):** cuentas de clientes, autenticación de comensales, gustos/alergias y recomendaciones por etiquetas e historial. En V1 solo existen los ganchos: `pedidos.cliente_id` (nullable) y `etiquetas`.
+
+---
+
+## 2. Arquitectura: Monolito Modular + Vertical Slice Architecture (VSA)
+
+### 2.1 Justificación
+Se descartan microservicios (sobreingeniería para el tráfico esperado) y el monolito en capas acoplado al ORM.
+
+- **Nivel macro — Monolito Modular:** módulos de negocio independientes (`restaurante`, `catalogo`, `pedidos`, `seguridad`) en un mismo repositorio y despliegue. Cada módulo es dueño exclusivo de sus tablas.
+- **Nivel micro — Vertical Slices:** dentro de cada módulo, el código se agrupa por caso de uso (`features/<slice>/`), no por capas técnicas. Cada slice encapsula validación, lógica y acceso a datos.
+- **Relación con Hexagonal:** Hexagonal aplica puertos y adaptadores de forma uniforme; VSA **dosifica el rigor**: slices de lectura directos y sin boilerplate, dominio estricto y puro solo donde hay reglas críticas (máquina de estados, totales, códigos, horarios).
+
+### 2.2 Invariantes arquitectónicas (obligatorias)
+1. **Aislamiento de datos entre módulos:** ningún módulo consulta ni hace `JOIN` sobre tablas de otro módulo. La comunicación se hace mediante funciones públicas en la carpeta `contracts/` del módulo dueño (ej. `catalogoContract.obtenerPlatosPorIds(ids)`, `restauranteContract.estaAbiertoAhora()`).
+2. **Sin llaves foráneas entre módulos (V1.1):** las FK solo existen *dentro* de un módulo. Las referencias entre módulos se guardan como identificadores simples (ver ADR-03).
+3. **Validación de precios en servidor:** el frontend envía solo IDs de platos y cantidades. El backend obtiene precios y disponibilidad vigentes desde `catalogo`.
+4. **Congelamiento histórico:** `detalle_pedidos` guarda `nombre_plato_historico` y `precio_unitario_historico`; los cambios del menú no alteran pedidos pasados.
+5. **Doble identificador de pedido:** `id` técnico (UUID) + `codigo_corto` legible, único y **no adivinable** (ver §4.3 y ADR-02).
+6. **Dinero en unidades mínimas enteras (V1.1):** la base de datos almacena `NUMERIC(10,2)`; el dominio opera **siempre** con enteros en unidades mínimas (centavos). La conversión ocurre solo en la frontera (repositorio/serialización). Prohibido sumar o multiplicar dinero con `number` decimal (ver ADR-04).
+7. **Carrito efímero:** el carrito vive en `localStorage`; solo se escribe en PostgreSQL al confirmar el pedido.
+8. **Cero datos quemados:** nombre, eslogan, WhatsApp, dirección, mapa, horarios, zona horaria, moneda y colores vienen de la base de datos/configuración, nunca fijos en JSX ni rutas.
+
+---
+
+## 3. Pila Tecnológica y Estructura del Monorepo
+
+### 3.1 Stack
+| Área | Tecnología |
+|---|---|
+| Monorepo | **pnpm workspaces** (V1.1) |
+| Lenguaje | TypeScript `"strict": true` de extremo a extremo |
+| Backend (`apps/api`) | Node.js LTS + Fastify |
+| Base de datos / ORM | PostgreSQL + Drizzle ORM |
+| Contratos (`packages/shared`) | Zod (esquemas y tipos compartidos) |
+| Frontend (`apps/web`) | React + Vite + Tailwind CSS (variables CSS para temas) |
+| Seguridad transversal | `@fastify/rate-limit`, bcrypt/argon2, JWT o cookie HTTP-Only |
+| Pruebas | Vitest: unitarias de dominio + **integración de endpoints con `fastify.inject()`** contra PostgreSQL de pruebas (V1.1) |
+| Integración continua | **GitHub Actions**: lint, typecheck y tests en cada push/PR (V1.1) |
+| Contenedores locales | Docker Compose (PostgreSQL + API + Web) + `.env.example` |
+
+### 3.2 Estructura de directorios
+```text
+restaurant-template/
+├── .github/workflows/ci.yml           # (V1.1) Lint + typecheck + tests
+├── docker-compose.yml
+├── .env.example
+├── package.json
+├── pnpm-workspace.yaml                # (V1.1)
+├── README.md
+├── docs/
+│   └── ESPECIFICACION.md              # Este documento
+│
+├── packages/
+│   └── shared/src/
+│       ├── schemas/                   # Zod: restaurante, catalogo, pedidos, auth
+│       └── types/                     # EstadoPedido, TipoEntrega, Rol...
+│
+├── apps/
+│   ├── api/src/
+│   │   ├── db/
+│   │   │   ├── schema/                # Tablas Drizzle agrupadas por módulo
+│   │   │   ├── migrations/
+│   │   │   └── seed.ts
+│   │   ├── modules/
+│   │   │   ├── restaurante/
+│   │   │   │   ├── features/
+│   │   │   │   │   ├── obtener-perfil-restaurante/
+│   │   │   │   │   └── actualizar-perfil-restaurante/
+│   │   │   │   ├── contracts/         # (V1.1) estaAbiertoAhora(), obtenerDatosContacto()
+│   │   │   │   └── domain/            # Cálculo abierto/cerrado con zona horaria
+│   │   │   ├── catalogo/
+│   │   │   │   ├── features/
+│   │   │   │   │   ├── listar-menu-publico/
+│   │   │   │   │   ├── gestionar-categorias/
+│   │   │   │   │   ├── crear-o-editar-plato/
+│   │   │   │   │   └── alternar-disponibilidad-plato/
+│   │   │   │   └── contracts/         # obtenerPlatosPorIds()
+│   │   │   ├── pedidos/
+│   │   │   │   ├── features/
+│   │   │   │   │   ├── crear-pedido/
+│   │   │   │   │   ├── consultar-estado-pedido/
+│   │   │   │   │   ├── listar-pedidos-operacion/
+│   │   │   │   │   └── cambiar-estado-pedido/
+│   │   │   │   └── domain/            # Máquina de estados, totales, generador de código, builder WhatsApp
+│   │   │   └── seguridad/
+│   │   │       ├── features/iniciar-sesion-admin/
+│   │   │       └── middleware/        # Autenticación + autorización por rol
+│   │   ├── shared/                    # Conexión DB, errores, logger, rate limit
+│   │   └── server.ts
+│   │
+│   └── web/src/
+│       ├── features/
+│       │   ├── storefront/
+│       │   ├── menu/
+│       │   ├── cart-checkout/
+│       │   ├── order-tracking/
+│       │   └── admin/
+│       ├── shared/                    # Cliente HTTP, ThemeProvider (+ caché), Skeletons
+│       └── App.tsx
+```
+
+---
+
+## 4. Modelo de Datos (PostgreSQL + Drizzle ORM) — 9 tablas
+
+### 4.1 Módulo `restaurante`
+
+**`configuracion_restaurante`** (registro único del tenant)
+| Columna | Tipo |
+|---|---|
+| id | SERIAL PRIMARY KEY |
+| nombre_comercial | VARCHAR(120) NOT NULL |
+| eslogan | VARCHAR(255) |
+| telefono_whatsapp | VARCHAR(25) NOT NULL — formato internacional sin `+` (ej. `573001234567`) |
+| direccion_texto | VARCHAR(255) NOT NULL |
+| url_google_maps | TEXT |
+| color_primario_hex | VARCHAR(7) NOT NULL DEFAULT `'#EA580C'` |
+| color_acento_hex | VARCHAR(7) NOT NULL DEFAULT `'#1E293B'` |
+| moneda_codigo | VARCHAR(5) NOT NULL DEFAULT `'COP'` — código ISO 4217 |
+| **zona_horaria** *(V1.1)* | VARCHAR(50) NOT NULL DEFAULT `'America/Bogota'` — identificador IANA |
+| actualizado_en | TIMESTAMP DEFAULT NOW() |
+
+**`horarios`**
+| Columna | Tipo |
+|---|---|
+| id | SERIAL PRIMARY KEY |
+| dia_semana | SMALLINT NOT NULL UNIQUE (0 = domingo … 6 = sábado) |
+| hora_apertura | VARCHAR(5) NOT NULL (`HH:mm`) |
+| hora_cierre | VARCHAR(5) NOT NULL (`HH:mm`) |
+| cerrado | BOOLEAN NOT NULL DEFAULT FALSE |
+
+**Reglas de horario (V1.1):**
+- Toda comparación de hora se hace en la `zona_horaria` configurada, nunca en la hora del servidor.
+- Si `hora_cierre <= hora_apertura`, el turno **cruza la medianoche** (ej. 18:00–02:00 del sábado termina el domingo a las 02:00).
+- `abierto_ahora` debe considerar el turno de **hoy** y el turno nocturno del **día anterior** que aún no ha terminado.
+- Formato validado con Zod: `^([01]\d|2[0-3]):[0-5]\d$`.
+- Limitación V1 documentada: un solo turno por día (sin jornada partida almuerzo/cena).
+
+### 4.2 Módulo `seguridad`
+
+**`usuarios_admin`**
+| Columna | Tipo |
+|---|---|
+| id | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| email | VARCHAR(150) NOT NULL UNIQUE |
+| password_hash | TEXT NOT NULL |
+| rol | VARCHAR(20) NOT NULL DEFAULT `'ADMIN'` (`ADMIN` \| `OPERADOR`) |
+| creado_en | TIMESTAMP DEFAULT NOW() |
+
+**Matriz de permisos (V1.1):**
+| Acción | ADMIN (dueño) | OPERADOR (empleado) |
+|---|:---:|:---:|
+| Listar pedidos / cambiar estado (#9, #10) | ✅ | ✅ |
+| Alternar disponibilidad de plato (#6) | ✅ | ✅ |
+| Crear/editar platos (#5) | ✅ | ❌ |
+| Gestionar categorías (#4) | ✅ | ❌ |
+| Actualizar perfil, horarios, colores, WhatsApp (#2) | ✅ | ❌ |
+
+### 4.3 Módulo `catalogo`
+
+**`categorias`**: `id SERIAL PK`, `nombre VARCHAR(80) NOT NULL`, `orden_visual INTEGER NOT NULL DEFAULT 0`, `activa BOOLEAN NOT NULL DEFAULT TRUE`.
+
+**`platos`**: `id UUID PK`, `categoria_id INTEGER NOT NULL REFERENCES categorias(id) ON DELETE RESTRICT` *(FK interna del módulo: permitida)*, `nombre VARCHAR(120) NOT NULL`, `descripcion TEXT`, `precio_actual NUMERIC(10,2) NOT NULL CHECK (precio_actual > 0)`, `imagen_url TEXT`, `disponible BOOLEAN NOT NULL DEFAULT TRUE`, `creado_en TIMESTAMP DEFAULT NOW()`.
+
+**`etiquetas`**: `id SERIAL PK`, `nombre VARCHAR(50) NOT NULL`, `slug VARCHAR(50) NOT NULL UNIQUE`.
+> **Decisión V1.1:** las etiquetas se gestionan **solo mediante el seed**. No existe slice administrativo para crearlas en V1. El panel solo permite asociar etiquetas existentes a platos (slice #5).
+
+**`plato_etiquetas`**: `plato_id UUID REFERENCES platos(id) ON DELETE CASCADE`, `etiqueta_id INTEGER REFERENCES etiquetas(id) ON DELETE CASCADE`, `PRIMARY KEY (plato_id, etiqueta_id)`.
+
+### 4.4 Módulo `pedidos`
+
+**`pedidos`**
+| Columna | Tipo |
+|---|---|
+| id | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| codigo_corto | VARCHAR(15) NOT NULL UNIQUE — ver formato abajo |
+| cliente_id | UUID NULL — gancho V2, siempre NULL en V1 |
+| nombre_cliente_temporal | VARCHAR(100) NOT NULL |
+| telefono_contacto | VARCHAR(25) NOT NULL |
+| tipo_entrega | VARCHAR(20) NOT NULL (`RECOGER` \| `DOMICILIO`) |
+| direccion_entrega | TEXT NULL — obligatoria si `DOMICILIO` |
+| notas_generales | TEXT NULL |
+| total_calculado | NUMERIC(10,2) NOT NULL |
+| estado | VARCHAR(20) NOT NULL DEFAULT `'PENDIENTE_PAGO'` |
+| creado_en | TIMESTAMP DEFAULT NOW() |
+| actualizado_en | TIMESTAMP DEFAULT NOW() |
+
+**`detalle_pedidos`**
+| Columna | Tipo |
+|---|---|
+| id | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
+| pedido_id | UUID NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE *(FK interna: permitida)* |
+| **plato_id** *(V1.1)* | UUID NOT NULL — **sin FK** (referencia lógica a `catalogo`) |
+| nombre_plato_historico | VARCHAR(120) NOT NULL |
+| precio_unitario_historico | NUMERIC(10,2) NOT NULL |
+| cantidad | INTEGER NOT NULL CHECK (cantidad > 0) |
+| notas_plato | VARCHAR(255) NULL |
+
+**Formato de `codigo_corto` (V1.1):** `PED-XXXXX`, 5 caracteres aleatorios criptográficamente seguros (`crypto.randomInt`) del alfabeto sin ambigüedades `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (31 símbolos → ~28,6 millones de combinaciones). Si hay colisión con el índice `UNIQUE`, se reintenta (máx. 5 intentos). Se almacena en mayúsculas; la búsqueda normaliza la entrada.
+
+**Máquina de estados (V1.1):**
+```text
+PENDIENTE_PAGO ──► EN_PROCESO ──► PAGADO ──► ENTREGADO
+      │   │             │
+      │   └─────────────┼──────────► PAGADO
+      └─────────────────┴──────────► CANCELADO
+```
+| Desde | Hacia permitido |
+|---|---|
+| PENDIENTE_PAGO | EN_PROCESO, PAGADO, CANCELADO |
+| EN_PROCESO | PAGADO, CANCELADO |
+| PAGADO | ENTREGADO |
+| ENTREGADO | — (final) |
+| CANCELADO | — (final) |
+
+---
+
+## 5. Backlog V1: 11 Vertical Slices
+
+Cada slice es autocontenido, con validación Zod, errores tipados, prueba unitaria si contiene lógica de negocio y **prueba de integración del endpoint**.
+
+| # | Módulo | Slice | Acceso | Responsabilidad y reglas |
+|---|---|---|---|---|
+| 1 | restaurante | obtener-perfil-restaurante | Público `GET /api/v1/restaurante` | Configuración, horarios y `abierto_ahora` calculado en la zona horaria del restaurante (incluye turnos que cruzan medianoche). |
+| 2 | restaurante | actualizar-perfil-restaurante | ADMIN `PUT /api/v1/admin/restaurante` | Actualiza datos del local, WhatsApp, colores (validados `^#[0-9A-Fa-f]{6}$`), zona horaria (IANA válida) y horarios. |
+| 3 | catalogo | listar-menu-publico | Público `GET /api/v1/catalogo` | Categorías activas por `orden_visual` con sus platos (incluido `disponible` para la insignia "Agotado") y etiquetas. Filtro opcional `?etiqueta=slug`. |
+| 4 | catalogo | gestionar-categorias | ADMIN `POST/PUT /api/v1/admin/categorias` | Crear, renombrar, reordenar, activar/desactivar. |
+| 5 | catalogo | crear-o-editar-plato | ADMIN `POST/PUT /api/v1/admin/platos` | Crea/actualiza plato, valida `precio_actual > 0`, sincroniza etiquetas existentes. |
+| 6 | catalogo | alternar-disponibilidad-plato | ADMIN, OPERADOR `PATCH /api/v1/admin/platos/:id/disponibilidad` | Marca disponible/agotado. |
+| 7 | pedidos | crear-pedido | Público `POST /api/v1/pedidos` | (a) Rechaza con `409 RESTAURANTE_CERRADO` si `restauranteContract.estaAbiertoAhora()` es falso. (b) Valida existencia y `disponible === true` vía `catalogoContract`. (c) Calcula el total en unidades mínimas. (d) Genera `codigo_corto`. (e) Guarda pedido + detalles en una transacción. (f) Devuelve `whatsappUrl` (`https://wa.me/{tel}?text={encodeURIComponent(mensaje)}`) con código, ítems, total y entrega. Con rate limit. |
+| 8 | pedidos | consultar-estado-pedido | Público `GET /api/v1/pedidos/:codigoCorto` | Búsqueda insensible a mayúsculas. **Respuesta pública mínima:** código, estado, ítems (nombre, cantidad, subtotal), total, tipo de entrega y fecha. **Nunca** teléfono, dirección, notas ni nombre completo. Con rate limit. |
+| 9 | pedidos | listar-pedidos-operacion | ADMIN, OPERADOR `GET /api/v1/admin/pedidos` | Pedidos recientes con filtro por estado y búsqueda por código o nombre (datos completos). |
+| 10 | pedidos | cambiar-estado-pedido | ADMIN, OPERADOR `PATCH /api/v1/admin/pedidos/:id/estado` | Aplica solo las transiciones de la máquina de estados (§4.4). Transición inválida → `409 TRANSICION_INVALIDA`. |
+| 11 | seguridad | iniciar-sesion-admin | Público `POST /api/v1/auth/login` | Verifica credenciales (bcrypt/argon2) y emite JWT o cookie HTTP-Only con el rol. Rate limit estricto contra fuerza bruta. Mensaje de error genérico (no revela si el email existe). |
+
+### 5.1 Política de rate limiting (V1.1)
+| Ruta | Límite inicial (por IP) |
+|---|---|
+| `POST /api/v1/auth/login` | 5 intentos / 15 min |
+| `POST /api/v1/pedidos` | 5 / min |
+| `GET /api/v1/pedidos/:codigoCorto` | 30 / min |
+| Resto de rutas públicas | 100 / min |
+
+Los valores son configurables por variables de entorno.
+
+---
+
+## 6. Despliegue Económico ($0 USD/mes) y UX
+
+- **Frontend:** sitio estático en Cloudflare Pages o Vercel.
+- **Backend:** Render, Koyeb o Fly.io.
+- **Base de datos:** Neon o Supabase (plan gratuito).
+- **Imágenes:** URLs externas o Cloudinary (plan gratuito).
+- **Cold start:** el backend gratuito puede tardar 15–30 s en despertar (Neon también suspende la base de datos). El frontend debe mostrar skeleton loaders y mensajes amables; nunca una pantalla en blanco.
+- **Caché de tema (V1.1):** el `ThemeProvider` guarda en `localStorage` la última configuración recibida (colores, nombre) y la aplica de inmediato en la siguiente visita, mientras llega la respuesta de la API. Así se evita el parpadeo de colores por defecto.
+
+---
+
+## 7. Protocolo de Trabajo y Hoja de Ruta
+
+No se avanza de fase sin confirmación explícita del arquitecto.
+
+- **Fase 0 — Cimientos:** workspaces pnpm, `docker-compose.yml`, Drizzle, migraciones de las 9 tablas, `seed.ts` (4 categorías, ~12 platos, 5 etiquetas, horarios, 1 ADMIN y 1 OPERADOR), configuración de Vitest y **pipeline de CI en GitHub Actions**.
+- **Fase 1 — Núcleo público de lectura:** slices #1 y #3, interfaz pública (tema dinámico con caché, horarios, ubicación, filtros). Tests unitarios del cálculo de horario (zona horaria y medianoche) y de integración de ambos endpoints.
+- **Fase 2 — Pedidos y WhatsApp:** carrito en `localStorage`, slices #7 y #8, enlace de WhatsApp, rate limiting. Tests unitarios (totales, código corto, mensaje de WhatsApp) y de integración (pedido válido, plato agotado, restaurante cerrado, consulta sin datos sensibles).
+- **Fase 3 — Seguridad y panel:** slices #11, #2, #4, #5, #6, #9 y #10, autorización por rol y vistas protegidas. Tests de la máquina de estados y de permisos (OPERADOR recibe 403 en rutas exclusivas de ADMIN).
+- **Fase 4 — Pulido:** estados de carga, responsive móvil, auditoría de cero datos quemados y README técnico (diagramas, decisiones, guía de despliegue, insignia de CI).
+
+### Reglas por entrega
+- Un alcance acotado por turno, con la ruta exacta de cada archivo creado o modificado.
+- Al finalizar: cómo se respetaron los límites entre módulos y qué comandos ejecutar para verificar.
+- Nunca agregar tablas, rutas ni componentes de cuentas de clientes (V2).
+
+---
+
+## 8. Registro de Decisiones de Arquitectura (ADR)
+
+| ADR | Decisión | Motivo | Consecuencia aceptada |
+|---|---|---|---|
+| 01 | Zona horaria IANA en la configuración | Los servidores en la nube corren en UTC; `abierto_ahora` sería incorrecto. | Dependencia de una utilidad de fechas que soporte zonas horarias. |
+| 02 | Código corto aleatorio alfanumérico de 5 caracteres | Un código secuencial permite enumerar pedidos ajenos (vulnerabilidad IDOR). En V1 no hay cuentas: **poseer el código es el permiso**, así que debe ser no adivinable. | Códigos menos "bonitos" que `PED-1042`; reintentos ante colisión. |
+| 03 | Sin FK entre módulos (`detalle_pedidos.plato_id`) | Una FK acopla dos módulos en la base de datos e impide borrar platos que alguna vez se pidieron. El congelamiento histórico ya preserva la información. | La integridad entre módulos la garantiza la aplicación (validación vía contrato al crear el pedido), no la base de datos. |
+| 04 | Dinero en unidades mínimas enteras | Evita errores de punto flotante (`0.1 + 0.2 ≠ 0.3`); la plantilla puede usarse con monedas con decimales. | Conversión explícita en la frontera de persistencia. |
+| 05 | Pedidos bloqueados con el local cerrado (en servidor) | Una regla de negocio no puede depender solo de la UI. | `pedidos` depende del contrato público de `restaurante`. |
+| 06 | Estado `ENTREGADO` posterior a `PAGADO` | Pagado no implica entregado. | Un estado y una transición adicionales. |
+| 07 | Etiquetas solo por seed en V1 | Reduce alcance; se espera que cambien rara vez. | Para crear etiquetas hay que modificar el seed o la base de datos. |
+| 08 | pnpm workspaces | Instalación más rápida y manejo estricto de dependencias (sin dependencias fantasma). | Requiere tener pnpm instalado (vía `corepack`). |
+
+---
+
+## 9. Cronograma (2 semanas, ajustado a V1.1)
+
+Cada día de **Construcción** incluye las pruebas del código que se crea; los días de **Pruebas y Auditoría** amplían la cobertura, prueban casos límite y revisan la arquitectura.
+
+### Semana 1 — Cimientos, catálogo público y flujo de pedidos
+| Día | Enfoque | Entregables |
+|---|---|---|
+| 1 (lun) | Construcción | Monorepo pnpm (`apps/api`, `apps/web`, `packages/shared`), `docker-compose.yml` con PostgreSQL, 9 tablas en Drizzle, `seed.ts` (ADMIN + OPERADOR), Vitest configurado y **pipeline de CI**. |
+| 2 (mar) | Pruebas y Auditoría | Levantar el entorno desde cero, migraciones y `pnpm db:seed`. Revisar índices y FK **(solo FK internas de cada módulo; ninguna entre módulos)**. Tipos compartidos compilando en modo estricto. CI en verde. |
+| 3 (mié) | Construcción | Slices #1 y #3 (+ contrato `restauranteContract`), theming con variables CSS **y caché en localStorage**, vista pública (encabezado, horarios, ubicación, menú filtrable). |
+| 4 (jue) | Pruebas y Auditoría | `abierto_ahora` con zona horaria y turnos que cruzan medianoche. Auditoría de datos quemados, vista móvil y skeleton loaders. Tests de integración de #1 y #3. |
+| 5 (vie) | Construcción | Carrito en localStorage, contrato `catalogoContract`, slices #7 y #8, generador `PED-XXXXX` alfanumérico, bloqueo con local cerrado, **rate limiting** y redirección a `wa.me`. |
+| 6 (sáb) | Pruebas y Auditoría | Vitest: totales en unidades mínimas, congelamiento histórico y código corto. Intentar manipular precios desde el navegador; verificar que la consulta pública no expone datos sensibles. Flujo completo hasta WhatsApp. |
+| dom | Descanso | — |
+
+### Semana 2 — Panel administrativo, máquina de estados y despliegue
+| Día | Enfoque | Entregables |
+|---|---|---|
+| 7 (lun) | Construcción | Slice #11, middleware de autenticación **y autorización por rol**, slices #2, #4, #5 y #6. |
+| 8 (mar) | Pruebas y Auditoría | Ninguna ruta `/api/v1/admin/*` responde sin sesión; **OPERADOR recibe 403 en rutas exclusivas de ADMIN**; rate limit del login; marcar un plato como agotado; cambios de color/teléfono reflejados en la tienda. |
+| 9 (mié) | Construcción | Slices #9 y #10 y vista operativa (filtros por estado, búsqueda por código o nombre). |
+| 10 (jue) | Pruebas y Auditoría | Todas las transiciones de la máquina de estados (**`ENTREGADO` y `CANCELADO` finales**), simulación de una jornada completa y revisión del aislamiento entre módulos. |
+| 11 (vie) | Construcción | Despliegue (Neon/Supabase, Render/Koyeb, Cloudflare Pages/Vercel), variables de entorno y README con diagramas, ADR, insignia de CI y guía de instalación. |
+| 12 (sáb) | Pruebas y Auditoría | Prueba desde el celular (incluido un cold start), limpieza del repositorio y cierre de la V1 (tag `v1.0.0`). |
+| dom | Descanso | Cierre del proyecto. |
