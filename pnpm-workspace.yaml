@@ -1,0 +1,9 @@
+# Paquetes que forman parte del monorepo.
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Seguridad de la cadena de suministro: pnpm 10 bloquea por defecto los scripts
+# de instalación de las dependencias. Solo se permiten los de esta lista.
+onlyBuiltDependencies:
+  - esbuild
