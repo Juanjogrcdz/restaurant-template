@@ -9,7 +9,10 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --recursive dev",
-    "typecheck": "pnpm --recursive typecheck"
+    "build": "pnpm --recursive build",
+    "typecheck": "pnpm --recursive typecheck",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
