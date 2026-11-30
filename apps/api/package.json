@@ -11,10 +11,12 @@
     "typecheck": "tsc",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrar.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed/seed.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
+    "@node-rs/argon2": "^2.2.2",
     "@restaurante/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",

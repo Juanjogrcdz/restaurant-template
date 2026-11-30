@@ -15,7 +15,9 @@
     "db:down": "docker compose down",
     "db:generate": "pnpm --filter @restaurante/api db:generate",
     "db:migrate": "pnpm --filter @restaurante/api db:migrate",
-    "db:studio": "pnpm --filter @restaurante/api db:studio"
+    "db:studio": "pnpm --filter @restaurante/api db:studio",
+    "db:seed": "pnpm --filter @restaurante/api db:seed",
+    "db:setup": "pnpm db:migrate && pnpm db:seed"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

@@ -1,7 +1,7 @@
 /**
  * Módulo PEDIDOS — dueño de: pedidos, detalle_pedidos.
  */
-import { ESTADOS_PEDIDO, TIPOS_ENTREGA } from '@restaurante/shared';
+import { ESTADOS_PEDIDO, type EstadoPedido, TIPOS_ENTREGA, type TipoEntrega } from '@restaurante/shared';
 import { sql } from 'drizzle-orm';
 import { check, index, integer, numeric, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
 import { listaSql, marcaDeTiempo } from './_utilidades';
@@ -16,11 +16,11 @@ export const pedidos = pgTable(
     clienteId: uuid(),
     nombreClienteTemporal: varchar({ length: 100 }).notNull(),
     telefonoContacto: varchar({ length: 25 }).notNull(),
-    tipoEntrega: varchar({ length: 20 }).notNull(),
+    tipoEntrega: varchar({ length: 20 }).$type<TipoEntrega>().notNull(),
     direccionEntrega: text(),
     notasGenerales: text(),
     totalCalculado: numeric({ precision: 10, scale: 2 }).notNull(),
-    estado: varchar({ length: 20 }).notNull().default('PENDIENTE_PAGO'),
+    estado: varchar({ length: 20 }).$type<EstadoPedido>().notNull().default('PENDIENTE_PAGO'),
     creadoEn: marcaDeTiempo(),
     actualizadoEn: marcaDeTiempo().$onUpdate(() => new Date()),
   },

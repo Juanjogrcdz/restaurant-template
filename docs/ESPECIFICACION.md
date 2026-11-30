@@ -88,7 +88,9 @@ restaurant-template/
 │   │   ├── db/
 │   │   │   ├── schema/                # Tablas Drizzle agrupadas por módulo
 │   │   │   ├── migrations/
-│   │   │   └── seed.ts
+│   │   │   └── seed/
+│   │   │       ├── datos-demo.ts  # Datos del restaurante (único archivo a cambiar por cliente)
+│   │   │       └── seed.ts        # Lógica genérica del seed (reinicia y llena la BD)
 │   │   ├── modules/
 │   │   │   ├── restaurante/
 │   │   │   │   ├── features/

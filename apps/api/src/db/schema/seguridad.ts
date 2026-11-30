@@ -1,7 +1,7 @@
 /**
  * Módulo SEGURIDAD — dueño de: usuarios_admin.
  */
-import { ROLES_ADMIN } from '@restaurante/shared';
+import { ROLES_ADMIN, type RolAdmin } from '@restaurante/shared';
 import { sql } from 'drizzle-orm';
 import { check, pgTable, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { listaSql, marcaDeTiempo } from './_utilidades';
@@ -13,7 +13,7 @@ export const usuariosAdmin = pgTable(
     email: varchar({ length: 150 }).notNull(),
     // Nunca la contraseña: solo su hash (bcrypt/argon2), generado en la Fase 3
     passwordHash: text().notNull(),
-    rol: varchar({ length: 20 }).notNull().default('ADMIN'),
+    rol: varchar({ length: 20 }).$type<RolAdmin>().notNull().default('ADMIN'),
     creadoEn: marcaDeTiempo(),
   },
   (t) => [
