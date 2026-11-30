@@ -12,7 +12,10 @@
     "build": "pnpm --recursive build",
     "typecheck": "pnpm --recursive typecheck",
     "db:up": "docker compose up -d postgres",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @restaurante/api db:generate",
+    "db:migrate": "pnpm --filter @restaurante/api db:migrate",
+    "db:studio": "pnpm --filter @restaurante/api db:studio"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

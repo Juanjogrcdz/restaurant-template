@@ -15,7 +15,8 @@ export const conexionSql = postgres(env.DATABASE_URL, {
   idle_timeout: 30,
 });
 
-export const db = drizzle(conexionSql);
+// casing: 'snake_case' debe coincidir con drizzle.config.ts (camelCase en TS ↔ snake_case en SQL)
+export const db = drizzle(conexionSql, { casing: 'snake_case' });
 
 export type BaseDeDatos = typeof db;
 
