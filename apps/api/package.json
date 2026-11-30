@@ -1,0 +1,17 @@
+{
+  "name": "@restaurante/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend Fastify: Monolito Modular + Vertical Slice Architecture.",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@restaurante/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}
