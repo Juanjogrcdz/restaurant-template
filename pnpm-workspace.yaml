@@ -7,3 +7,9 @@ packages:
 # de instalación de las dependencias. Solo se permiten los de esta lista.
 onlyBuiltDependencies:
   - esbuild
+
+# Overrides: fuerzan la versión de una dependencia indirecta.
+# drizzle-kit trae @esbuild-kit (abandonado), que usa esbuild 0.18, con un aviso
+# de seguridad (GHSA-67mh-4wv8-2f99). Se fuerza una versión parcheada.
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
