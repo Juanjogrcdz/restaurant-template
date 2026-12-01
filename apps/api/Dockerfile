@@ -29,8 +29,11 @@ WORKDIR /app
 COPY --from=build /salida/package.json ./
 COPY --from=build /salida/node_modules ./node_modules
 COPY --from=build /repo/apps/api/dist ./dist
+# Archivos SQL de migración: dist/migrar.js los busca en ./migrations (junto a él)
+COPY --from=build /repo/apps/api/src/db/migrations ./dist/migrations
 
 # Nunca ejecutar como root dentro del contenedor
 USER node
 EXPOSE 3000
+# Para aplicar migraciones en producción: docker run <imagen> node dist/migrar.js
 CMD ["node", "--enable-source-maps", "dist/server.js"]

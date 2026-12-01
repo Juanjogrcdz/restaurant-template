@@ -8,7 +8,8 @@ import { defineConfig } from 'tsup';
  * quedan externas y se instalan en node_modules dentro del contenedor.
  */
 export default defineConfig({
-  entry: ['src/server.ts'],
+  // server: la API. migrar: aplica las migraciones en producción antes de arrancar.
+  entry: { server: 'src/server.ts', migrar: 'src/db/migrar.ts' },
   format: ['esm'],
   platform: 'node',
   target: 'node22',
