@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+# Generados por drizzle-kit: no se editan a mano
+apps/api/src/db/migrations
+# Documentación: tablas alineadas a mano
+*.md

@@ -2,6 +2,7 @@
   "name": "restaurant-template",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "description": "Plantilla white-label para restaurantes: menú, pedidos vía WhatsApp y panel administrativo.",
   "packageManager": "pnpm@10.28.0",
   "engines": {
@@ -17,10 +18,23 @@
     "db:migrate": "pnpm --filter @restaurante/api db:migrate",
     "db:studio": "pnpm --filter @restaurante/api db:studio",
     "db:seed": "pnpm --filter @restaurante/api db:seed",
-    "db:setup": "pnpm db:migrate && pnpm db:seed"
+    "db:setup": "pnpm db:migrate && pnpm db:seed",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.7",
-    "typescript": "^7.0.2"
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }
