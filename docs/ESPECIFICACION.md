@@ -1,4 +1,4 @@
-# Especificación Arquitectónica y Guía de Desarrollo — Plantilla Web para Restaurante (V1.2)
+# Especificación Arquitectónica y Guía de Desarrollo — Plantilla Web para Restaurante (V1.3)
 
 > **Fuente única de verdad** técnica, funcional y arquitectónica del proyecto.
 > **Roles:** el usuario es el **Arquitecto de Software** (planeación, revisión de código, control de límites entre módulos, mantenimiento y escalabilidad). La IA actúa como **Desarrollador Senior Full-Stack** e implementa paso a paso bajo sus instrucciones, respetando las reglas de arquitectura, contratos y alcance aquí definidos.
@@ -8,6 +8,7 @@
 | Versión | Cambios |
 |---|---|
 | V1.0 | Especificación inicial. |
+| V1.3 | TypeScript 6 por compatibilidad con ESLint · fronteras entre módulos verificadas por ESLint · Prettier (ADR-11 y ADR-12). |
 | V1.2 | Fechas `TIMESTAMPTZ`, email único sin distinguir mayúsculas y restricciones `CHECK` (ADR-09 y ADR-10). |
 | V1.1 | Zona horaria configurable y horarios que cruzan medianoche · código corto alfanumérico no adivinable · sin FK entre módulos · dinero en unidades mínimas enteras · bloqueo de pedidos con el local cerrado · estado `ENTREGADO` · matriz de permisos por rol · etiquetas gestionadas solo por seed · rate limiting · tests de integración · CI · caché de tema · pnpm. Ver §8. |
 
@@ -56,7 +57,8 @@ Se descartan microservicios (sobreingeniería para el tráfico esperado) y el mo
 | Área | Tecnología |
 |---|---|
 | Monorepo | **pnpm workspaces** (V1.1) |
-| Lenguaje | TypeScript `"strict": true` de extremo a extremo |
+| Lenguaje | TypeScript 6 `"strict": true` de extremo a extremo (ADR-11) |
+| Calidad de código | ESLint (`typescript-eslint` con reglas que usan tipos) + Prettier; las fronteras entre módulos se verifican con ESLint (ADR-12) |
 | Backend (`apps/api`) | Node.js LTS + Fastify |
 | Base de datos / ORM | PostgreSQL + Drizzle ORM |
 | Contratos (`packages/shared`) | Zod (esquemas y tipos compartidos) |
@@ -317,6 +319,8 @@ No se avanza de fase sin confirmación explícita del arquitecto.
 | 08 | pnpm workspaces | Instalación más rápida y manejo estricto de dependencias (sin dependencias fantasma). | Requiere tener pnpm instalado (vía `corepack`). |
 | 09 | `TIMESTAMPTZ` en todas las fechas | Guarda el instante exacto (UTC) y evita ambigüedades entre el reloj del servidor y el del restaurante; complementa ADR-01. | Ninguna relevante: es la práctica recomendada por PostgreSQL. |
 | 10 | Restricciones `CHECK` en la base de datos además de Zod | Defensa en profundidad: la base de datos rechaza datos inválidos aunque lleguen por otra vía (seed, consola SQL, un bug). Los valores de los enums se generan desde `@restaurante/shared`. | Las reglas se expresan en dos lugares (Zod y SQL); los enums comparten fuente. |
+| 11 | TypeScript 6 en lugar de 7 | TypeScript 7 (reescrito en Go) aún no expone la API de JavaScript que necesita `typescript-eslint` (exige `typescript < 6.1`). | Se pierde la velocidad del compilador nativo; migrar cuando el ecosistema lo soporte. |
+| 12 | Fronteras entre módulos verificadas por ESLint | La regla "cada módulo es dueño de sus tablas" se convierte en una verificación automática (`no-restricted-imports`) que falla en CI, en lugar de depender de la disciplina. | Hay que mantener la lista de módulos en `eslint.config.mjs` al agregar uno nuevo. |
 
 ---
 
