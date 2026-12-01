@@ -1,4 +1,4 @@
-# Especificación Arquitectónica y Guía de Desarrollo — Plantilla Web para Restaurante (V1.1)
+# Especificación Arquitectónica y Guía de Desarrollo — Plantilla Web para Restaurante (V1.3)
 
 > **Fuente única de verdad** técnica, funcional y arquitectónica del proyecto.
 > **Roles:** el usuario es el **Arquitecto de Software** (planeación, revisión de código, control de límites entre módulos, mantenimiento y escalabilidad). La IA actúa como **Desarrollador Senior Full-Stack** e implementa paso a paso bajo sus instrucciones, respetando las reglas de arquitectura, contratos y alcance aquí definidos.
@@ -8,6 +8,8 @@
 | Versión | Cambios |
 |---|---|
 | V1.0 | Especificación inicial. |
+| V1.3 | TypeScript 6 por compatibilidad con ESLint · fronteras entre módulos verificadas por ESLint · Prettier (ADR-11 y ADR-12). |
+| V1.2 | Fechas `TIMESTAMPTZ`, email único sin distinguir mayúsculas y restricciones `CHECK` (ADR-09 y ADR-10). |
 | V1.1 | Zona horaria configurable y horarios que cruzan medianoche · código corto alfanumérico no adivinable · sin FK entre módulos · dinero en unidades mínimas enteras · bloqueo de pedidos con el local cerrado · estado `ENTREGADO` · matriz de permisos por rol · etiquetas gestionadas solo por seed · rate limiting · tests de integración · CI · caché de tema · pnpm. Ver §8. |
 
 ---
@@ -55,7 +57,8 @@ Se descartan microservicios (sobreingeniería para el tráfico esperado) y el mo
 | Área | Tecnología |
 |---|---|
 | Monorepo | **pnpm workspaces** (V1.1) |
-| Lenguaje | TypeScript `"strict": true` de extremo a extremo |
+| Lenguaje | TypeScript 6 `"strict": true` de extremo a extremo (ADR-11) |
+| Calidad de código | ESLint (`typescript-eslint` con reglas que usan tipos) + Prettier; las fronteras entre módulos se verifican con ESLint (ADR-12) |
 | Backend (`apps/api`) | Node.js LTS + Fastify |
 | Base de datos / ORM | PostgreSQL + Drizzle ORM |
 | Contratos (`packages/shared`) | Zod (esquemas y tipos compartidos) |
@@ -87,7 +90,9 @@ restaurant-template/
 │   │   ├── db/
 │   │   │   ├── schema/                # Tablas Drizzle agrupadas por módulo
 │   │   │   ├── migrations/
-│   │   │   └── seed.ts
+│   │   │   └── seed/
+│   │   │       ├── datos-demo.ts  # Datos del restaurante (único archivo a cambiar por cliente)
+│   │   │       └── seed.ts        # Lógica genérica del seed (reinicia y llena la BD)
 │   │   ├── modules/
 │   │   │   ├── restaurante/
 │   │   │   │   ├── features/
@@ -145,7 +150,7 @@ restaurant-template/
 | color_acento_hex | VARCHAR(7) NOT NULL DEFAULT `'#1E293B'` |
 | moneda_codigo | VARCHAR(5) NOT NULL DEFAULT `'COP'` — código ISO 4217 |
 | **zona_horaria** *(V1.1)* | VARCHAR(50) NOT NULL DEFAULT `'America/Bogota'` — identificador IANA |
-| actualizado_en | TIMESTAMP DEFAULT NOW() |
+| actualizado_en | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
 
 **`horarios`**
 | Columna | Tipo |
@@ -169,10 +174,10 @@ restaurant-template/
 | Columna | Tipo |
 |---|---|
 | id | UUID PRIMARY KEY DEFAULT gen_random_uuid() |
-| email | VARCHAR(150) NOT NULL UNIQUE |
+| email | VARCHAR(150) NOT NULL — único sin distinguir mayúsculas (índice único sobre `lower(email)`) |
 | password_hash | TEXT NOT NULL |
 | rol | VARCHAR(20) NOT NULL DEFAULT `'ADMIN'` (`ADMIN` \| `OPERADOR`) |
-| creado_en | TIMESTAMP DEFAULT NOW() |
+| creado_en | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
 
 **Matriz de permisos (V1.1):**
 | Acción | ADMIN (dueño) | OPERADOR (empleado) |
@@ -187,7 +192,7 @@ restaurant-template/
 
 **`categorias`**: `id SERIAL PK`, `nombre VARCHAR(80) NOT NULL`, `orden_visual INTEGER NOT NULL DEFAULT 0`, `activa BOOLEAN NOT NULL DEFAULT TRUE`.
 
-**`platos`**: `id UUID PK`, `categoria_id INTEGER NOT NULL REFERENCES categorias(id) ON DELETE RESTRICT` *(FK interna del módulo: permitida)*, `nombre VARCHAR(120) NOT NULL`, `descripcion TEXT`, `precio_actual NUMERIC(10,2) NOT NULL CHECK (precio_actual > 0)`, `imagen_url TEXT`, `disponible BOOLEAN NOT NULL DEFAULT TRUE`, `creado_en TIMESTAMP DEFAULT NOW()`.
+**`platos`**: `id UUID PK`, `categoria_id INTEGER NOT NULL REFERENCES categorias(id) ON DELETE RESTRICT` *(FK interna del módulo: permitida)*, `nombre VARCHAR(120) NOT NULL`, `descripcion TEXT`, `precio_actual NUMERIC(10,2) NOT NULL CHECK (precio_actual > 0)`, `imagen_url TEXT`, `disponible BOOLEAN NOT NULL DEFAULT TRUE`, `creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
 
 **`etiquetas`**: `id SERIAL PK`, `nombre VARCHAR(50) NOT NULL`, `slug VARCHAR(50) NOT NULL UNIQUE`.
 > **Decisión V1.1:** las etiquetas se gestionan **solo mediante el seed**. No existe slice administrativo para crearlas en V1. El panel solo permite asociar etiquetas existentes a platos (slice #5).
@@ -209,8 +214,8 @@ restaurant-template/
 | notas_generales | TEXT NULL |
 | total_calculado | NUMERIC(10,2) NOT NULL |
 | estado | VARCHAR(20) NOT NULL DEFAULT `'PENDIENTE_PAGO'` |
-| creado_en | TIMESTAMP DEFAULT NOW() |
-| actualizado_en | TIMESTAMP DEFAULT NOW() |
+| creado_en | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
+| actualizado_en | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
 
 **`detalle_pedidos`**
 | Columna | Tipo |
@@ -312,6 +317,10 @@ No se avanza de fase sin confirmación explícita del arquitecto.
 | 06 | Estado `ENTREGADO` posterior a `PAGADO` | Pagado no implica entregado. | Un estado y una transición adicionales. |
 | 07 | Etiquetas solo por seed en V1 | Reduce alcance; se espera que cambien rara vez. | Para crear etiquetas hay que modificar el seed o la base de datos. |
 | 08 | pnpm workspaces | Instalación más rápida y manejo estricto de dependencias (sin dependencias fantasma). | Requiere tener pnpm instalado (vía `corepack`). |
+| 09 | `TIMESTAMPTZ` en todas las fechas | Guarda el instante exacto (UTC) y evita ambigüedades entre el reloj del servidor y el del restaurante; complementa ADR-01. | Ninguna relevante: es la práctica recomendada por PostgreSQL. |
+| 10 | Restricciones `CHECK` en la base de datos además de Zod | Defensa en profundidad: la base de datos rechaza datos inválidos aunque lleguen por otra vía (seed, consola SQL, un bug). Los valores de los enums se generan desde `@restaurante/shared`. | Las reglas se expresan en dos lugares (Zod y SQL); los enums comparten fuente. |
+| 11 | TypeScript 6 en lugar de 7 | TypeScript 7 (reescrito en Go) aún no expone la API de JavaScript que necesita `typescript-eslint` (exige `typescript < 6.1`). | Se pierde la velocidad del compilador nativo; migrar cuando el ecosistema lo soporte. |
+| 12 | Fronteras entre módulos verificadas por ESLint | La regla "cada módulo es dueño de sus tablas" se convierte en una verificación automática (`no-restricted-imports`) que falla en CI, en lugar de depender de la disciplina. | Hay que mantener la lista de módulos en `eslint.config.mjs` al agregar uno nuevo. |
 
 ---
 

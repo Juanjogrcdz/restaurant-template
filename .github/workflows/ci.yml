@@ -1,0 +1,158 @@
+# ==============================================================================
+# Integración Continua (CI)
+#
+# En cada push y en cada Pull Request, un servidor de GitHub descarga el código
+# y verifica que el proyecto esté sano. Si un paso falla, el PR queda marcado
+# en rojo y se sabe ANTES de integrar el cambio a main.
+# ==============================================================================
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Permite ejecutarlo a mano desde la pestaña "Actions" de GitHub
+  workflow_dispatch:
+
+# Si llegan dos pushes seguidos a la misma rama, cancela la ejecución anterior
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Principio de mínimo privilegio: el workflow solo puede leer el repositorio
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Lint, tipos, pruebas y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # PostgreSQL real para las pruebas de integración (equivalente a pnpm db:up)
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: restaurante
+          POSTGRES_PASSWORD: restaurante_ci
+          POSTGRES_DB: restaurante
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restaurante -d restaurante"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://restaurante:restaurante_ci@localhost:5432/restaurante
+      CORS_ORIGINS: http://localhost:5173
+      # Credenciales de prueba para el seed (solo existen dentro de este job)
+      SEED_ADMIN_EMAIL: admin@ci.test
+      SEED_ADMIN_PASSWORD: AdminCi12345!
+      SEED_OPERADOR_EMAIL: operador@ci.test
+      SEED_OPERADOR_PASSWORD: OperadorCi12345!
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Activar pnpm (versión fijada en package.json)
+        run: corepack enable
+
+      - name: Instalar dependencias (exactamente las del lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (calidad de código y fronteras de arquitectura)
+        run: pnpm lint
+
+      - name: Formato (Prettier)
+        run: pnpm format:check
+
+      - name: Tipos (TypeScript estricto)
+        run: pnpm typecheck
+
+      - name: Migraciones de base de datos
+        run: pnpm db:migrate
+
+      - name: Seed (valida que los datos demo respetan las restricciones)
+        run: pnpm db:seed
+
+      - name: Pruebas (unitarias + integración)
+        run: pnpm test
+
+      - name: Build de producción
+        run: pnpm build
+
+  docker:
+    name: Imágenes Docker (build + prueba de humo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: restaurante
+          POSTGRES_PASSWORD: restaurante_ci
+          POSTGRES_DB: restaurante
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restaurante -d restaurante"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://restaurante:restaurante_ci@localhost:5432/restaurante
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Construir imagen de la API
+        run: docker build -f apps/api/Dockerfile -t restaurante-api .
+
+      - name: Construir imagen de la web
+        run: docker build -f apps/web/Dockerfile --build-arg VITE_API_URL=http://localhost:3000 -t restaurante-web .
+
+      - name: Argon2 (código nativo) funciona dentro de Alpine Linux
+        run: >-
+          docker run --rm restaurante-api node -e "
+          const a = require('@node-rs/argon2');
+          a.hash('x').then((h) => a.verify(h, 'x')).then((ok) => {
+            if (!ok) process.exit(1);
+            console.log('argon2 OK');
+          });"
+
+      - name: Migraciones ejecutadas desde la imagen de producción
+        run: docker run --rm --network host -e DATABASE_URL restaurante-api node dist/migrar.js
+
+      # Prueba de humo: ¿la API arranca y responde? (como encender un equipo
+      # nuevo y verificar que no salga humo antes de pruebas más profundas)
+      - name: Prueba de humo de la API
+        run: |
+          docker run -d --name api --network host -e DATABASE_URL -e CORS_ORIGINS=http://localhost:8080 restaurante-api
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/v1/salud; then exit 0; fi
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
+      - name: Prueba de humo de la web
+        run: |
+          docker run -d --name web -p 8080:80 restaurante-web
+          sleep 2
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          # Ruta profunda de la SPA: nginx debe devolver index.html, no un 404
+          curl -fsS http://localhost:8080/pedido/PED-7K3QX | grep -q '<div id="root">'
+          echo "web OK"

@@ -1,0 +1,13 @@
+{
+  "name": "@restaurante/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Contratos compartidos entre la API y la web: esquemas Zod, tipos y enums.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  }
+}
