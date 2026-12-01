@@ -1,0 +1,92 @@
+# ==============================================================================
+# Integración Continua (CI)
+#
+# En cada push y en cada Pull Request, un servidor de GitHub descarga el código
+# y verifica que el proyecto esté sano. Si un paso falla, el PR queda marcado
+# en rojo y se sabe ANTES de integrar el cambio a main.
+# ==============================================================================
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Permite ejecutarlo a mano desde la pestaña "Actions" de GitHub
+  workflow_dispatch:
+
+# Si llegan dos pushes seguidos a la misma rama, cancela la ejecución anterior
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Principio de mínimo privilegio: el workflow solo puede leer el repositorio
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Lint, tipos, pruebas y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # PostgreSQL real para las pruebas de integración (equivalente a pnpm db:up)
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: restaurante
+          POSTGRES_PASSWORD: restaurante_ci
+          POSTGRES_DB: restaurante
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restaurante -d restaurante"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://restaurante:restaurante_ci@localhost:5432/restaurante
+      CORS_ORIGINS: http://localhost:5173
+      # Credenciales de prueba para el seed (solo existen dentro de este job)
+      SEED_ADMIN_EMAIL: admin@ci.test
+      SEED_ADMIN_PASSWORD: AdminCi12345!
+      SEED_OPERADOR_EMAIL: operador@ci.test
+      SEED_OPERADOR_PASSWORD: OperadorCi12345!
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Activar pnpm (versión fijada en package.json)
+        run: corepack enable
+
+      - name: Instalar dependencias (exactamente las del lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (calidad de código y fronteras de arquitectura)
+        run: pnpm lint
+
+      - name: Formato (Prettier)
+        run: pnpm format:check
+
+      - name: Tipos (TypeScript estricto)
+        run: pnpm typecheck
+
+      - name: Migraciones de base de datos
+        run: pnpm db:migrate
+
+      - name: Seed (valida que los datos demo respetan las restricciones)
+        run: pnpm db:seed
+
+      - name: Pruebas (unitarias + integración)
+        run: pnpm test
+
+      - name: Build de producción
+        run: pnpm build
