@@ -32,6 +32,9 @@ export function hashearContrasena(contrasenaPlana: string): Promise<string> {
   return hash(contrasenaPlana, OPCIONES_ARGON2);
 }
 
-export function verificarContrasena(hashGuardado: string, contrasenaPlana: string): Promise<boolean> {
+export function verificarContrasena(
+  hashGuardado: string,
+  contrasenaPlana: string,
+): Promise<boolean> {
   return verify(hashGuardado, contrasenaPlana);
 }

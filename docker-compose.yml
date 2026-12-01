@@ -17,19 +17,19 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-restaurante_dev}
       POSTGRES_DB: ${POSTGRES_DB:-restaurante}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       # Volumen con nombre: los datos sobreviven aunque se borre el contenedor
       - datos_postgres:/var/lib/postgresql/data
     healthcheck:
       # $$ escapa el $: la variable la resuelve el contenedor, no docker compose
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 5s
       timeout: 3s
       retries: 10
 
   api:
-    profiles: ["completo"]
+    profiles: ['completo']
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -42,20 +42,20 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-restaurante}:${POSTGRES_PASSWORD:-restaurante_dev}@postgres:5432/${POSTGRES_DB:-restaurante}
       CORS_ORIGINS: http://localhost:8080
     ports:
-      - "3000:3000"
+      - '3000:3000'
     depends_on:
       postgres:
         condition: service_healthy
 
   web:
-    profiles: ["completo"]
+    profiles: ['completo']
     build:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
         VITE_API_URL: http://localhost:3000
     ports:
-      - "8080:80"
+      - '8080:80'
     depends_on:
       - api
 

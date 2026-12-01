@@ -1,7 +1,12 @@
 /**
  * Módulo PEDIDOS — dueño de: pedidos, detalle_pedidos.
  */
-import { ESTADOS_PEDIDO, type EstadoPedido, TIPOS_ENTREGA, type TipoEntrega } from '@restaurante/shared';
+import {
+  ESTADOS_PEDIDO,
+  type EstadoPedido,
+  TIPOS_ENTREGA,
+  type TipoEntrega,
+} from '@restaurante/shared';
 import { sql } from 'drizzle-orm';
 import { check, index, integer, numeric, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
 import { listaSql, marcaDeTiempo } from './_utilidades';

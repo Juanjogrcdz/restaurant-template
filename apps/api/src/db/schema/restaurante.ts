@@ -29,8 +29,14 @@ export const configuracionRestaurante = pgTable(
     check('configuracion_fila_unica', sql`${t.id} = 1`),
     // Formato internacional sin "+": solo dígitos (ej. 573001234567)
     check('configuracion_telefono_valido', sql`${t.telefonoWhatsapp} ~ '^[0-9]{8,15}$'`),
-    check('configuracion_color_primario_valido', sql`${t.colorPrimarioHex} ~ ${sql.raw(`'${REGEX_COLOR_HEX}'`)}`),
-    check('configuracion_color_acento_valido', sql`${t.colorAcentoHex} ~ ${sql.raw(`'${REGEX_COLOR_HEX}'`)}`),
+    check(
+      'configuracion_color_primario_valido',
+      sql`${t.colorPrimarioHex} ~ ${sql.raw(`'${REGEX_COLOR_HEX}'`)}`,
+    ),
+    check(
+      'configuracion_color_acento_valido',
+      sql`${t.colorAcentoHex} ~ ${sql.raw(`'${REGEX_COLOR_HEX}'`)}`,
+    ),
     // Código de moneda ISO 4217: tres letras mayúsculas (COP, USD, EUR)
     check('configuracion_moneda_valida', sql`${t.monedaCodigo} ~ '^[A-Z]{3}$'`),
   ],
