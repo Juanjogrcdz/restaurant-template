@@ -1,5 +1,6 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registrarModuloCatalogo } from './modules/catalogo';
 import { registrarModuloRestaurante } from './modules/restaurante';
 import { env } from './shared/config/env';
 import type { Dependencias } from './shared/dependencias';
@@ -46,6 +47,7 @@ export async function construirApp({
 
   // Módulos de negocio
   registrarModuloRestaurante(app, dependencias);
+  registrarModuloCatalogo(app, dependencias);
 
   return app;
 }
