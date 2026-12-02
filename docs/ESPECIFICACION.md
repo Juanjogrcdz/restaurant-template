@@ -1,4 +1,4 @@
-# Especificación Arquitectónica y Guía de Desarrollo — Plantilla Web para Restaurante (V1.3)
+# Especificación Arquitectónica y Guía de Desarrollo — Plantilla Web para Restaurante (V1.4)
 
 > **Fuente única de verdad** técnica, funcional y arquitectónica del proyecto.
 > **Roles:** el usuario es el **Arquitecto de Software** (planeación, revisión de código, control de límites entre módulos, mantenimiento y escalabilidad). La IA actúa como **Desarrollador Senior Full-Stack** e implementa paso a paso bajo sus instrucciones, respetando las reglas de arquitectura, contratos y alcance aquí definidos.
@@ -8,6 +8,7 @@
 | Versión | Cambios |
 |---|---|
 | V1.0 | Especificación inicial. |
+| V1.4 | JSON de la API en camelCase (`abiertoAhora`); la base de datos sigue en snake_case (ADR-13). |
 | V1.3 | TypeScript 6 por compatibilidad con ESLint · fronteras entre módulos verificadas por ESLint · Prettier (ADR-11 y ADR-12). |
 | V1.2 | Fechas `TIMESTAMPTZ`, email único sin distinguir mayúsculas y restricciones `CHECK` (ADR-09 y ADR-10). |
 | V1.1 | Zona horaria configurable y horarios que cruzan medianoche · código corto alfanumérico no adivinable · sin FK entre módulos · dinero en unidades mínimas enteras · bloqueo de pedidos con el local cerrado · estado `ENTREGADO` · matriz de permisos por rol · etiquetas gestionadas solo por seed · rate limiting · tests de integración · CI · caché de tema · pnpm. Ver §8. |
@@ -164,7 +165,7 @@ restaurant-template/
 **Reglas de horario (V1.1):**
 - Toda comparación de hora se hace en la `zona_horaria` configurada, nunca en la hora del servidor.
 - Si `hora_cierre <= hora_apertura`, el turno **cruza la medianoche** (ej. 18:00–02:00 del sábado termina el domingo a las 02:00).
-- `abierto_ahora` debe considerar el turno de **hoy** y el turno nocturno del **día anterior** que aún no ha terminado.
+- `abiertoAhora` debe considerar el turno de **hoy** y el turno nocturno del **día anterior** que aún no ha terminado.
 - Formato validado con Zod: `^([01]\d|2[0-3]):[0-5]\d$`.
 - Limitación V1 documentada: un solo turno por día (sin jornada partida almuerzo/cena).
 
@@ -253,7 +254,7 @@ Cada slice es autocontenido, con validación Zod, errores tipados, prueba unitar
 
 | # | Módulo | Slice | Acceso | Responsabilidad y reglas |
 |---|---|---|---|---|
-| 1 | restaurante | obtener-perfil-restaurante | Público `GET /api/v1/restaurante` | Configuración, horarios y `abierto_ahora` calculado en la zona horaria del restaurante (incluye turnos que cruzan medianoche). |
+| 1 | restaurante | obtener-perfil-restaurante | Público `GET /api/v1/restaurante` | Configuración, horarios y `abiertoAhora` calculado en la zona horaria del restaurante (incluye turnos que cruzan medianoche). |
 | 2 | restaurante | actualizar-perfil-restaurante | ADMIN `PUT /api/v1/admin/restaurante` | Actualiza datos del local, WhatsApp, colores (validados `^#[0-9A-Fa-f]{6}$`), zona horaria (IANA válida) y horarios. |
 | 3 | catalogo | listar-menu-publico | Público `GET /api/v1/catalogo` | Categorías activas por `orden_visual` con sus platos (incluido `disponible` para la insignia "Agotado") y etiquetas. Filtro opcional `?etiqueta=slug`. |
 | 4 | catalogo | gestionar-categorias | ADMIN `POST/PUT /api/v1/admin/categorias` | Crear, renombrar, reordenar, activar/desactivar. |
@@ -309,7 +310,7 @@ No se avanza de fase sin confirmación explícita del arquitecto.
 
 | ADR | Decisión | Motivo | Consecuencia aceptada |
 |---|---|---|---|
-| 01 | Zona horaria IANA en la configuración | Los servidores en la nube corren en UTC; `abierto_ahora` sería incorrecto. | Dependencia de una utilidad de fechas que soporte zonas horarias. |
+| 01 | Zona horaria IANA en la configuración | Los servidores en la nube corren en UTC; `abiertoAhora` sería incorrecto. | Dependencia de una utilidad de fechas que soporte zonas horarias. |
 | 02 | Código corto aleatorio alfanumérico de 5 caracteres | Un código secuencial permite enumerar pedidos ajenos (vulnerabilidad IDOR). En V1 no hay cuentas: **poseer el código es el permiso**, así que debe ser no adivinable. | Códigos menos "bonitos" que `PED-1042`; reintentos ante colisión. |
 | 03 | Sin FK entre módulos (`detalle_pedidos.plato_id`) | Una FK acopla dos módulos en la base de datos e impide borrar platos que alguna vez se pidieron. El congelamiento histórico ya preserva la información. | La integridad entre módulos la garantiza la aplicación (validación vía contrato al crear el pedido), no la base de datos. |
 | 04 | Dinero en unidades mínimas enteras | Evita errores de punto flotante (`0.1 + 0.2 ≠ 0.3`); la plantilla puede usarse con monedas con decimales. | Conversión explícita en la frontera de persistencia. |
@@ -321,6 +322,7 @@ No se avanza de fase sin confirmación explícita del arquitecto.
 | 10 | Restricciones `CHECK` en la base de datos además de Zod | Defensa en profundidad: la base de datos rechaza datos inválidos aunque lleguen por otra vía (seed, consola SQL, un bug). Los valores de los enums se generan desde `@restaurante/shared`. | Las reglas se expresan en dos lugares (Zod y SQL); los enums comparten fuente. |
 | 11 | TypeScript 6 en lugar de 7 | TypeScript 7 (reescrito en Go) aún no expone la API de JavaScript que necesita `typescript-eslint` (exige `typescript < 6.1`). | Se pierde la velocidad del compilador nativo; migrar cuando el ecosistema lo soporte. |
 | 12 | Fronteras entre módulos verificadas por ESLint | La regla "cada módulo es dueño de sus tablas" se convierte en una verificación automática (`no-restricted-imports`) que falla en CI, en lugar de depender de la disciplina. | Hay que mantener la lista de módulos en `eslint.config.mjs` al agregar uno nuevo. |
+| 13 | JSON de la API en camelCase | Es la convención de JavaScript: la web usa los campos sin traducir nombres. SQL conserva snake_case y Drizzle traduce entre ambos (`casing`). | Los nombres difieren entre la base de datos y la API (`abierto_ahora` no existe como columna; `color_primario_hex` ↔ `colorPrimarioHex`). |
 
 ---
 
@@ -334,7 +336,7 @@ Cada día de **Construcción** incluye las pruebas del código que se crea; los 
 | 1 (lun) | Construcción | Monorepo pnpm (`apps/api`, `apps/web`, `packages/shared`), `docker-compose.yml` con PostgreSQL, 9 tablas en Drizzle, `seed.ts` (ADMIN + OPERADOR), Vitest configurado y **pipeline de CI**. |
 | 2 (mar) | Pruebas y Auditoría | Levantar el entorno desde cero, migraciones y `pnpm db:seed`. Revisar índices y FK **(solo FK internas de cada módulo; ninguna entre módulos)**. Tipos compartidos compilando en modo estricto. CI en verde. |
 | 3 (mié) | Construcción | Slices #1 y #3 (+ contrato `restauranteContract`), theming con variables CSS **y caché en localStorage**, vista pública (encabezado, horarios, ubicación, menú filtrable). |
-| 4 (jue) | Pruebas y Auditoría | `abierto_ahora` con zona horaria y turnos que cruzan medianoche. Auditoría de datos quemados, vista móvil y skeleton loaders. Tests de integración de #1 y #3. |
+| 4 (jue) | Pruebas y Auditoría | `abiertoAhora` con zona horaria y turnos que cruzan medianoche. Auditoría de datos quemados, vista móvil y skeleton loaders. Tests de integración de #1 y #3. |
 | 5 (vie) | Construcción | Carrito en localStorage, contrato `catalogoContract`, slices #7 y #8, generador `PED-XXXXX` alfanumérico, bloqueo con local cerrado, **rate limiting** y redirección a `wa.me`. |
 | 6 (sáb) | Pruebas y Auditoría | Vitest: totales en unidades mínimas, congelamiento histórico y código corto. Intentar manipular precios desde el navegador; verificar que la consulta pública no expone datos sensibles. Flujo completo hasta WhatsApp. |
 | dom | Descanso | — |
