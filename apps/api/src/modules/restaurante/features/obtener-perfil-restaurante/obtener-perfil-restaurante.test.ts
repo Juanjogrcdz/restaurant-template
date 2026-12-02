@@ -9,6 +9,7 @@ import { construirApp } from '../../../../app';
 import { configuracionRestaurante } from '../../../../db/schema/restaurante';
 import { datosDemo } from '../../../../db/seed/datos-demo';
 import { type BaseDeDatos, cerrarConexion, db } from '../../../../shared/db/cliente';
+import { enTransaccionDesechable } from '../../../../shared/pruebas/transaccion-desechable';
 
 /** Reloj detenido en una hora local de Bogotá. */
 const relojEn = (fechaHoraBogota: string) => () => new Date(`${fechaHoraBogota}:00-05:00`);
@@ -57,20 +58,17 @@ describe('GET /api/v1/restaurante', () => {
   });
 
   it('responde 503 RESTAURANTE_NO_CONFIGURADO si falta la configuración', async () => {
-    // Transacción de prueba: borra la configuración, consulta y DESHACE todo al
-    // final. La base de datos queda intacta para las demás pruebas.
-    let respuesta: Awaited<ReturnType<typeof pedirPerfil>> | undefined;
-    await db
-      .transaction(async (tx) => {
-        await tx.delete(configuracionRestaurante).where(eq(configuracionRestaurante.id, 1));
-        respuesta = await pedirPerfil({ db: tx as unknown as BaseDeDatos });
-        tx.rollback();
-      })
-      .catch(() => {
-        /* rollback() lanza un error a propósito para deshacer la transacción */
-      });
+    // Borra la configuración dentro de una transacción que se deshace al final:
+    // la base de datos queda intacta para las demás pruebas.
+    await enTransaccionDesechable(db, async (tx) => {
+      await tx.delete(configuracionRestaurante).where(eq(configuracionRestaurante.id, 1));
 
-    expect(respuesta?.statusCode).toBe(503);
-    expect(errorApiSchema.parse(respuesta?.json()).error.codigo).toBe('RESTAURANTE_NO_CONFIGURADO');
+      const respuesta = await pedirPerfil({ db: tx });
+
+      expect(respuesta.statusCode).toBe(503);
+      expect(errorApiSchema.parse(respuesta.json()).error.codigo).toBe(
+        'RESTAURANTE_NO_CONFIGURADO',
+      );
+    });
   });
 });
