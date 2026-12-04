@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+/*
+ * Valores NEUTROS mientras llega el tema real (primera visita, sin caché).
+ * Son grises a propósito: ningún restaurante queda "quemado" en el CSS.
+ * tema.ts los reemplaza con los colores de la base de datos.
+ */
+:root {
+  --tema-primario: #52525b;
+  --tema-sobre-primario: #ffffff;
+  --tema-acento: #27272a;
+  --tema-sobre-acento: #ffffff;
+}
+
+/*
+ * Conecta las variables con Tailwind: crea clases como bg-primario,
+ * text-sobre-primario, border-acento, bg-primario/10 (con transparencia)...
+ * `inline` hace que la clase use var(--tema-...) en vivo, así un cambio de
+ * variable repinta la página al instante.
+ */
+@theme inline {
+  --color-primario: var(--tema-primario);
+  --color-sobre-primario: var(--tema-sobre-primario);
+  --color-acento: var(--tema-acento);
+  --color-sobre-acento: var(--tema-sobre-acento);
+}
+
+body {
+  @apply bg-stone-50 text-stone-900 antialiased;
+}
