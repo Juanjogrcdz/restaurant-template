@@ -1,0 +1,40 @@
+import { useQuery } from '@tanstack/react-query';
+import { consultaPerfilRestaurante } from '../../shared/api/consultas';
+import { MensajeDeError } from '../../shared/ui/MensajeDeError';
+import { SeccionMenu } from '../menu/SeccionMenu';
+import { EncabezadoTienda } from './EncabezadoTienda';
+import { SeccionHorarios } from './SeccionHorarios';
+import { SeccionUbicacion } from './SeccionUbicacion';
+
+/**
+ * Página pública. El perfil y el menú se piden EN PARALELO (cada sección
+ * dispara su consulta al montarse), y cada una muestra su propio esqueleto:
+ * lo que llega primero se ve primero.
+ */
+export function Tienda() {
+  const perfil = useQuery(consultaPerfilRestaurante);
+
+  return (
+    <div className="min-h-screen">
+      <EncabezadoTienda perfil={perfil.data} />
+
+      <main className="mx-auto max-w-5xl space-y-10 px-4 py-8">
+        {perfil.isError && !perfil.data ? (
+          <MensajeDeError error={perfil.error} alReintentar={() => void perfil.refetch()} />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            <SeccionHorarios perfil={perfil.data} />
+            <SeccionUbicacion perfil={perfil.data} />
+          </div>
+        )}
+
+        <section aria-labelledby="titulo-menu">
+          <h2 id="titulo-menu" className="mb-4 text-2xl font-bold">
+            Nuestro menú
+          </h2>
+          <SeccionMenu monedaCodigo={perfil.data?.monedaCodigo} />
+        </section>
+      </main>
+    </div>
+  );
+}
