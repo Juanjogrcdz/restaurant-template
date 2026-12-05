@@ -59,7 +59,9 @@ export function SeccionMenu({ moneda }: { moneda: Moneda | undefined }) {
 
 function EsqueletoMenu() {
   return (
-    <div className="space-y-6">
+    <div role="status" className="space-y-6">
+      {/* Las siluetas son invisibles para un lector de pantalla; esto es lo que oye */}
+      <span className="sr-only">Cargando el menú…</span>
       <div className="flex gap-2">
         {Array.from({ length: 4 }, (_, i) => (
           <Esqueleto key={i} className="h-8 w-24 rounded-full" />
