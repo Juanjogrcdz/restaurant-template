@@ -5,10 +5,11 @@ import { Esqueleto } from '../../shared/ui/Esqueleto';
 import { MensajeDeError } from '../../shared/ui/MensajeDeError';
 import { consultaMenu } from './consulta-menu';
 import { FiltrosEtiquetas } from './FiltrosEtiquetas';
+import type { Moneda } from './formato-precio';
 import { TarjetaPlato } from './TarjetaPlato';
 
-/** `monedaCodigo` llega del perfil; mientras no llegue, se muestra el esqueleto. */
-export function SeccionMenu({ monedaCodigo }: { monedaCodigo: string | undefined }) {
+/** `moneda` llega del perfil; mientras no llegue, se muestra el esqueleto. */
+export function SeccionMenu({ moneda }: { moneda: Moneda | undefined }) {
   const [etiqueta, setEtiqueta] = useState<string | null>(null);
   const menu = useQuery(consultaMenu(etiqueta));
 
@@ -16,7 +17,7 @@ export function SeccionMenu({ monedaCodigo }: { monedaCodigo: string | undefined
     return <MensajeDeError error={menu.error} alReintentar={() => void menu.refetch()} />;
   }
 
-  if (!menu.data || !monedaCodigo) {
+  if (!menu.data || !moneda) {
     return (
       <div className="space-y-4">
         <AvisoDeEspera cargando />
@@ -45,7 +46,7 @@ export function SeccionMenu({ monedaCodigo }: { monedaCodigo: string | undefined
               </h3>
               <div className="grid gap-3 md:grid-cols-2">
                 {categoria.platos.map((plato) => (
-                  <TarjetaPlato key={plato.id} plato={plato} monedaCodigo={monedaCodigo} />
+                  <TarjetaPlato key={plato.id} plato={plato} moneda={moneda} />
                 ))}
               </div>
             </section>

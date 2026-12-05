@@ -28,6 +28,7 @@ export async function obtenerPerfilRestaurante({
     colorAcentoHex: configuracion.colorAcentoHex,
     monedaCodigo: configuracion.monedaCodigo,
     zonaHoraria: configuracion.zonaHoraria,
+    formatoRegional: configuracion.formatoRegional,
     horarios: turnos,
     abiertoAhora: estaAbierto(turnos, reloj(), configuracion.zonaHoraria),
   };

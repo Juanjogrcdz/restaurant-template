@@ -22,6 +22,8 @@ export const configuracionRestaurante = pgTable(
     colorAcentoHex: varchar({ length: 7 }).notNull().default('#1E293B'),
     monedaCodigo: varchar({ length: 5 }).notNull().default('COP'),
     zonaHoraria: varchar({ length: 50 }).notNull().default('America/Bogota'),
+    // Etiqueta BCP 47 (es-CO, en-US, es-MX): cómo se escriben precios y números
+    formatoRegional: varchar({ length: 35 }).notNull().default('es-CO'),
     actualizadoEn: marcaDeTiempo().$onUpdate(() => new Date()),
   },
   (t) => [
@@ -39,6 +41,11 @@ export const configuracionRestaurante = pgTable(
     ),
     // Código de moneda ISO 4217: tres letras mayúsculas (COP, USD, EUR)
     check('configuracion_moneda_valida', sql`${t.monedaCodigo} ~ '^[A-Z]{3}$'`),
+    // Forma básica de una etiqueta BCP 47: idioma en minúsculas + subetiquetas (es-CO, es-419)
+    check(
+      'configuracion_formato_regional_valido',
+      sql`${t.formatoRegional} ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'`,
+    ),
   ],
 );
 

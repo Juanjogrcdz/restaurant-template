@@ -1,4 +1,4 @@
-# Especificación Arquitectónica y Guía de Desarrollo — Plantilla Web para Restaurante (V1.4)
+# Especificación Arquitectónica y Guía de Desarrollo — Plantilla Web para Restaurante (V1.5)
 
 > **Fuente única de verdad** técnica, funcional y arquitectónica del proyecto.
 > **Roles:** el usuario es el **Arquitecto de Software** (planeación, revisión de código, control de límites entre módulos, mantenimiento y escalabilidad). La IA actúa como **Desarrollador Senior Full-Stack** e implementa paso a paso bajo sus instrucciones, respetando las reglas de arquitectura, contratos y alcance aquí definidos.
@@ -9,6 +9,7 @@
 |---|---|
 | V1.0 | Especificación inicial. |
 | V1.4 | JSON de la API en camelCase (`abiertoAhora`); la base de datos sigue en snake_case (ADR-13). |
+| V1.5 | Formato regional del restaurante (`formato_regional`, BCP 47): los precios se muestran como en el país donde se cobra, no según el navegador del visitante (ADR-14). |
 | V1.3 | TypeScript 6 por compatibilidad con ESLint · fronteras entre módulos verificadas por ESLint · Prettier (ADR-11 y ADR-12). |
 | V1.2 | Fechas `TIMESTAMPTZ`, email único sin distinguir mayúsculas y restricciones `CHECK` (ADR-09 y ADR-10). |
 | V1.1 | Zona horaria configurable y horarios que cruzan medianoche · código corto alfanumérico no adivinable · sin FK entre módulos · dinero en unidades mínimas enteras · bloqueo de pedidos con el local cerrado · estado `ENTREGADO` · matriz de permisos por rol · etiquetas gestionadas solo por seed · rate limiting · tests de integración · CI · caché de tema · pnpm. Ver §8. |
@@ -151,6 +152,7 @@ restaurant-template/
 | color_acento_hex | VARCHAR(7) NOT NULL DEFAULT `'#1E293B'` |
 | moneda_codigo | VARCHAR(5) NOT NULL DEFAULT `'COP'` — código ISO 4217 |
 | **zona_horaria** *(V1.1)* | VARCHAR(50) NOT NULL DEFAULT `'America/Bogota'` — identificador IANA |
+| **formato_regional** *(V1.5)* | VARCHAR(35) NOT NULL DEFAULT `'es-CO'` — etiqueta BCP 47 (`es-CO`, `en-US`, `es-MX`); define separadores y posición del símbolo en los precios |
 | actualizado_en | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
 
 **`horarios`**
@@ -323,6 +325,7 @@ No se avanza de fase sin confirmación explícita del arquitecto.
 | 11 | TypeScript 6 en lugar de 7 | TypeScript 7 (reescrito en Go) aún no expone la API de JavaScript que necesita `typescript-eslint` (exige `typescript < 6.1`). | Se pierde la velocidad del compilador nativo; migrar cuando el ecosistema lo soporte. |
 | 12 | Fronteras entre módulos verificadas por ESLint | La regla "cada módulo es dueño de sus tablas" se convierte en una verificación automática (`no-restricted-imports`) que falla en CI, en lugar de depender de la disciplina. | Hay que mantener la lista de módulos en `eslint.config.mjs` al agregar uno nuevo. |
 | 13 | JSON de la API en camelCase | Es la convención de JavaScript: la web usa los campos sin traducir nombres. SQL conserva snake_case y Drizzle traduce entre ambos (`casing`). | Los nombres difieren entre la base de datos y la API (`abierto_ahora` no existe como columna; `color_primario_hex` ↔ `colorPrimarioHex`). |
+| 14 | Formato regional del restaurante, no del visitante | Moneda y formato son del negocio: un restaurante de Bogotá cobra "$ 32.000" y así debe verlo todo visitante, aunque su navegador esté en inglés. Usar el idioma del navegador mostraría "$32,000" o "32.000 $" para el mismo precio. | Un campo más en la configuración; un visitante extranjero ve el formato local (es el comportamiento esperado al pagar en ese país). |
 
 ---
 

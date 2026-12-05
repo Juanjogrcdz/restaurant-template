@@ -12,6 +12,7 @@ const perfilValido = {
   colorAcentoHex: '#1E293B',
   monedaCodigo: 'COP',
   zonaHoraria: 'America/Bogota',
+  formatoRegional: 'es-CO',
   horarios: [],
   abiertoAhora: true,
 };

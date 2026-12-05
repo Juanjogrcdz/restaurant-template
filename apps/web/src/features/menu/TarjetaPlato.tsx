@@ -1,13 +1,7 @@
 import type { PlatoPublico } from '@restaurante/shared';
-import { formatearPrecio } from './formato-precio';
+import { formatearPrecio, type Moneda } from './formato-precio';
 
-export function TarjetaPlato({
-  plato,
-  monedaCodigo,
-}: {
-  plato: PlatoPublico;
-  monedaCodigo: string;
-}) {
+export function TarjetaPlato({ plato, moneda }: { plato: PlatoPublico; moneda: Moneda }) {
   return (
     <article
       className={`flex gap-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm ${
@@ -34,7 +28,9 @@ export function TarjetaPlato({
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <h4 className="font-semibold">{plato.nombre}</h4>
-          <p className="shrink-0 font-semibold">{formatearPrecio(plato.precio, monedaCodigo)}</p>
+          <p className="shrink-0 font-semibold">
+            {formatearPrecio(plato.precio, moneda.monedaCodigo, moneda.formatoRegional)}
+          </p>
         </div>
         {plato.descripcion && <p className="mt-1 text-sm text-stone-600">{plato.descripcion}</p>}
         <div className="mt-2 flex flex-wrap gap-1.5">

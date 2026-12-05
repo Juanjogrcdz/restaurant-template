@@ -32,7 +32,7 @@ export function Tienda() {
           <h2 id="titulo-menu" className="mb-4 text-2xl font-bold">
             Nuestro menú
           </h2>
-          <SeccionMenu monedaCodigo={perfil.data?.monedaCodigo} />
+          <SeccionMenu moneda={perfil.data} />
         </section>
       </main>
     </div>

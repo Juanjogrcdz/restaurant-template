@@ -3,20 +3,26 @@
  * no se hacen cuentas: los totales del carrito (Fase 2) se calculan aparte, en
  * unidades mínimas enteras.
  *
- * El formato (separadores, posición del símbolo) sigue el idioma del navegador
- * del visitante: un colombiano ve "$ 32.000"; un estadounidense, "$32,000".
- * La moneda sí viene de la configuración del restaurante.
+ * Moneda Y formato son los del RESTAURANTE (decisión del Arquitecto): un
+ * restaurante de Bogotá muestra "$ 32.000" a todos sus visitantes, porque ese
+ * es el precio que se cobra allí, sin importar el idioma del navegador.
  */
+/** Cómo cobra el restaurante: moneda y formato regional (ambos de su configuración). */
+export interface Moneda {
+  monedaCodigo: string;
+  formatoRegional: string;
+}
+
 export function formatearPrecio(
   precio: string,
   monedaCodigo: string,
-  idioma: string | readonly string[] = navigator.languages,
+  formatoRegional: string,
 ): string {
-  return new Intl.NumberFormat(idioma as string | string[], {
+  return new Intl.NumberFormat(formatoRegional, {
     style: 'currency',
     currency: monedaCodigo,
     currencyDisplay: 'narrowSymbol',
-    // "$32.000" en lugar de "$32.000,00"; "$9,50" conserva sus decimales
+    // "$ 32.000" en lugar de "$ 32.000,00"; "$9.50" conserva sus decimales
     trailingZeroDisplay: 'stripIfInteger',
   }).format(Number(precio));
 }

@@ -57,6 +57,30 @@ describe('GET /api/v1/restaurante', () => {
     expect(perfil.abiertoAhora).toBe(esperado);
   });
 
+  it('incluye el formato regional que configuró el dueño', async () => {
+    await enTransaccionDesechable(db, async (tx) => {
+      await tx
+        .update(configuracionRestaurante)
+        .set({ formatoRegional: 'en-US', monedaCodigo: 'USD' })
+        .where(eq(configuracionRestaurante.id, 1));
+
+      const perfil = perfilRestauranteSchema.parse((await pedirPerfil({ db: tx })).json());
+
+      expect(perfil).toMatchObject({ formatoRegional: 'en-US', monedaCodigo: 'USD' });
+    });
+  });
+
+  it('la base de datos rechaza un formato regional mal escrito (CHECK)', async () => {
+    await expect(
+      enTransaccionDesechable(db, async (tx) => {
+        await tx
+          .update(configuracionRestaurante)
+          .set({ formatoRegional: 'Colombia' })
+          .where(eq(configuracionRestaurante.id, 1));
+      }),
+    ).rejects.toThrow();
+  });
+
   it('responde 503 RESTAURANTE_NO_CONFIGURADO si falta la configuración', async () => {
     // Borra la configuración dentro de una transacción que se deshace al final:
     // la base de datos queda intacta para las demás pruebas.
