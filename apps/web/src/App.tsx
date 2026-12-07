@@ -1,17 +1,7 @@
-// Componente temporal (Fase 0, parte 1): solo comprueba que la web consume el
-// paquete compartido. En la Fase 1 se reemplaza por la tienda pública.
-import { TIPOS_ENTREGA } from '@restaurante/shared';
+import { Tienda } from './features/storefront/Tienda';
 
+// Por ahora una sola página. El enrutador llega con el seguimiento de pedidos
+// y el panel administrativo (Fases 2 y 3).
 export function App() {
-  return (
-    <main>
-      <h1>Monorepo funcionando</h1>
-      <p>Tipos de entrega desde @restaurante/shared:</p>
-      <ul>
-        {TIPOS_ENTREGA.map((tipo) => (
-          <li key={tipo}>{tipo}</li>
-        ))}
-      </ul>
-    </main>
-  );
+  return <Tienda />;
 }

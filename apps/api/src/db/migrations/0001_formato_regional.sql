@@ -1,0 +1,2 @@
+ALTER TABLE "configuracion_restaurante" ADD COLUMN "formato_regional" varchar(35) DEFAULT 'es-CO' NOT NULL;--> statement-breakpoint
+ALTER TABLE "configuracion_restaurante" ADD CONSTRAINT "configuracion_formato_regional_valido" CHECK ("configuracion_restaurante"."formato_regional" ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');

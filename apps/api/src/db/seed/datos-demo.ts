@@ -19,6 +19,7 @@ export interface DatosDemo {
     colorAcentoHex: string;
     monedaCodigo: string;
     zonaHoraria: string;
+    formatoRegional: string;
   };
   /** Un registro por día. diaSemana: 0 = domingo ... 6 = sábado. */
   horarios: {
@@ -51,6 +52,7 @@ export const datosDemo = {
     colorAcentoHex: '#1E293B',
     monedaCodigo: 'COP',
     zonaHoraria: 'America/Bogota',
+    formatoRegional: 'es-CO',
   },
 
   horarios: [

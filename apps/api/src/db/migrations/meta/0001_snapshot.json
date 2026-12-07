@@ -1,0 +1,760 @@
+{
+  "id": "eaa843af-a629-41d7-90fb-d7c2304f3243",
+  "prevId": "ff328450-8814-44a6-aced-9c7da8c96d89",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.categorias": {
+      "name": "categorias",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden_visual": {
+          "name": "orden_visual",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "activa": {
+          "name": "activa",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.etiquetas": {
+      "name": "etiquetas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "etiquetas_slug_unico": {
+          "name": "etiquetas_slug_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "slug"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "etiquetas_slug_valido": {
+          "name": "etiquetas_slug_valido",
+          "value": "\"etiquetas\".\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.plato_etiquetas": {
+      "name": "plato_etiquetas",
+      "schema": "",
+      "columns": {
+        "plato_id": {
+          "name": "plato_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "etiqueta_id": {
+          "name": "etiqueta_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "plato_etiquetas_etiqueta_idx": {
+          "name": "plato_etiquetas_etiqueta_idx",
+          "columns": [
+            {
+              "expression": "etiqueta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "plato_etiquetas_plato_id_platos_id_fk": {
+          "name": "plato_etiquetas_plato_id_platos_id_fk",
+          "tableFrom": "plato_etiquetas",
+          "tableTo": "platos",
+          "columnsFrom": [
+            "plato_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "plato_etiquetas_etiqueta_id_etiquetas_id_fk": {
+          "name": "plato_etiquetas_etiqueta_id_etiquetas_id_fk",
+          "tableFrom": "plato_etiquetas",
+          "tableTo": "etiquetas",
+          "columnsFrom": [
+            "etiqueta_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "plato_etiquetas_plato_id_etiqueta_id_pk": {
+          "name": "plato_etiquetas_plato_id_etiqueta_id_pk",
+          "columns": [
+            "plato_id",
+            "etiqueta_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.platos": {
+      "name": "platos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "categoria_id": {
+          "name": "categoria_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descripcion": {
+          "name": "descripcion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "precio_actual": {
+          "name": "precio_actual",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "imagen_url": {
+          "name": "imagen_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disponible": {
+          "name": "disponible",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "platos_categoria_idx": {
+          "name": "platos_categoria_idx",
+          "columns": [
+            {
+              "expression": "categoria_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "platos_categoria_id_categorias_id_fk": {
+          "name": "platos_categoria_id_categorias_id_fk",
+          "tableFrom": "platos",
+          "tableTo": "categorias",
+          "columnsFrom": [
+            "categoria_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "platos_precio_positivo": {
+          "name": "platos_precio_positivo",
+          "value": "\"platos\".\"precio_actual\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.detalle_pedidos": {
+      "name": "detalle_pedidos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "pedido_id": {
+          "name": "pedido_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plato_id": {
+          "name": "plato_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre_plato_historico": {
+          "name": "nombre_plato_historico",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "precio_unitario_historico": {
+          "name": "precio_unitario_historico",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cantidad": {
+          "name": "cantidad",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notas_plato": {
+          "name": "notas_plato",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "detalle_pedidos_pedido_idx": {
+          "name": "detalle_pedidos_pedido_idx",
+          "columns": [
+            {
+              "expression": "pedido_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "detalle_pedidos_pedido_id_pedidos_id_fk": {
+          "name": "detalle_pedidos_pedido_id_pedidos_id_fk",
+          "tableFrom": "detalle_pedidos",
+          "tableTo": "pedidos",
+          "columnsFrom": [
+            "pedido_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "detalle_cantidad_positiva": {
+          "name": "detalle_cantidad_positiva",
+          "value": "\"detalle_pedidos\".\"cantidad\" > 0"
+        },
+        "detalle_precio_positivo": {
+          "name": "detalle_precio_positivo",
+          "value": "\"detalle_pedidos\".\"precio_unitario_historico\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pedidos": {
+      "name": "pedidos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "codigo_corto": {
+          "name": "codigo_corto",
+          "type": "varchar(15)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cliente_id": {
+          "name": "cliente_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre_cliente_temporal": {
+          "name": "nombre_cliente_temporal",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "telefono_contacto": {
+          "name": "telefono_contacto",
+          "type": "varchar(25)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo_entrega": {
+          "name": "tipo_entrega",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direccion_entrega": {
+          "name": "direccion_entrega",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notas_generales": {
+          "name": "notas_generales",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_calculado": {
+          "name": "total_calculado",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estado": {
+          "name": "estado",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'PENDIENTE_PAGO'"
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pedidos_estado_creado_idx": {
+          "name": "pedidos_estado_creado_idx",
+          "columns": [
+            {
+              "expression": "estado",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "creado_en",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "pedidos_codigo_corto_unico": {
+          "name": "pedidos_codigo_corto_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "codigo_corto"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "pedidos_codigo_formato": {
+          "name": "pedidos_codigo_formato",
+          "value": "\"pedidos\".\"codigo_corto\" ~ '^PED-[A-HJKMNP-Z2-9]{5}$'"
+        },
+        "pedidos_tipo_entrega_valido": {
+          "name": "pedidos_tipo_entrega_valido",
+          "value": "\"pedidos\".\"tipo_entrega\" in ('RECOGER', 'DOMICILIO')"
+        },
+        "pedidos_estado_valido": {
+          "name": "pedidos_estado_valido",
+          "value": "\"pedidos\".\"estado\" in ('PENDIENTE_PAGO', 'EN_PROCESO', 'PAGADO', 'ENTREGADO', 'CANCELADO')"
+        },
+        "pedidos_total_positivo": {
+          "name": "pedidos_total_positivo",
+          "value": "\"pedidos\".\"total_calculado\" > 0"
+        },
+        "pedidos_domicilio_requiere_direccion": {
+          "name": "pedidos_domicilio_requiere_direccion",
+          "value": "\"pedidos\".\"tipo_entrega\" <> 'DOMICILIO' or coalesce(length(trim(\"pedidos\".\"direccion_entrega\")), 0) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.configuracion_restaurante": {
+      "name": "configuracion_restaurante",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nombre_comercial": {
+          "name": "nombre_comercial",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eslogan": {
+          "name": "eslogan",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefono_whatsapp": {
+          "name": "telefono_whatsapp",
+          "type": "varchar(25)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direccion_texto": {
+          "name": "direccion_texto",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url_google_maps": {
+          "name": "url_google_maps",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "color_primario_hex": {
+          "name": "color_primario_hex",
+          "type": "varchar(7)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'#EA580C'"
+        },
+        "color_acento_hex": {
+          "name": "color_acento_hex",
+          "type": "varchar(7)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'#1E293B'"
+        },
+        "moneda_codigo": {
+          "name": "moneda_codigo",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'COP'"
+        },
+        "zona_horaria": {
+          "name": "zona_horaria",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'America/Bogota'"
+        },
+        "formato_regional": {
+          "name": "formato_regional",
+          "type": "varchar(35)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'es-CO'"
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "configuracion_fila_unica": {
+          "name": "configuracion_fila_unica",
+          "value": "\"configuracion_restaurante\".\"id\" = 1"
+        },
+        "configuracion_telefono_valido": {
+          "name": "configuracion_telefono_valido",
+          "value": "\"configuracion_restaurante\".\"telefono_whatsapp\" ~ '^[0-9]{8,15}$'"
+        },
+        "configuracion_color_primario_valido": {
+          "name": "configuracion_color_primario_valido",
+          "value": "\"configuracion_restaurante\".\"color_primario_hex\" ~ '^#[0-9A-Fa-f]{6}$'"
+        },
+        "configuracion_color_acento_valido": {
+          "name": "configuracion_color_acento_valido",
+          "value": "\"configuracion_restaurante\".\"color_acento_hex\" ~ '^#[0-9A-Fa-f]{6}$'"
+        },
+        "configuracion_moneda_valida": {
+          "name": "configuracion_moneda_valida",
+          "value": "\"configuracion_restaurante\".\"moneda_codigo\" ~ '^[A-Z]{3}$'"
+        },
+        "configuracion_formato_regional_valido": {
+          "name": "configuracion_formato_regional_valido",
+          "value": "\"configuracion_restaurante\".\"formato_regional\" ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.horarios": {
+      "name": "horarios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "dia_semana": {
+          "name": "dia_semana",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hora_apertura": {
+          "name": "hora_apertura",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hora_cierre": {
+          "name": "hora_cierre",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cerrado": {
+          "name": "cerrado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "horarios_dia_semana_unico": {
+          "name": "horarios_dia_semana_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "dia_semana"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "horarios_dia_valido": {
+          "name": "horarios_dia_valido",
+          "value": "\"horarios\".\"dia_semana\" between 0 and 6"
+        },
+        "horarios_apertura_valida": {
+          "name": "horarios_apertura_valida",
+          "value": "\"horarios\".\"hora_apertura\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
+        },
+        "horarios_cierre_valido": {
+          "name": "horarios_cierre_valido",
+          "value": "\"horarios\".\"hora_cierre\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usuarios_admin": {
+      "name": "usuarios_admin",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "email": {
+          "name": "email",
+          "type": "varchar(150)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rol": {
+          "name": "rol",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ADMIN'"
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "usuarios_admin_email_unico": {
+          "name": "usuarios_admin_email_unico",
+          "columns": [
+            {
+              "expression": "lower(\"email\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usuarios_admin_rol_valido": {
+          "name": "usuarios_admin_rol_valido",
+          "value": "\"usuarios_admin\".\"rol\" in ('ADMIN', 'OPERADOR')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
