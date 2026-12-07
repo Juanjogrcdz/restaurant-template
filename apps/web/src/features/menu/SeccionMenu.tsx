@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { AvisoDeEspera } from '../../shared/ui/AvisoDeEspera';
 import { Esqueleto } from '../../shared/ui/Esqueleto';
 import { MensajeDeError } from '../../shared/ui/MensajeDeError';
 import { consultaMenu } from './consulta-menu';
@@ -19,10 +18,7 @@ export function SeccionMenu({ moneda }: { moneda: Moneda | undefined }) {
 
   if (!menu.data || !moneda) {
     return (
-      <div className="space-y-4">
-        <AvisoDeEspera cargando />
-        <EsqueletoMenu />
-      </div>
+      <EsqueletoMenu />
     );
   }
 

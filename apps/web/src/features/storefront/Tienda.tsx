@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { consultaPerfilRestaurante } from '../../shared/api/consultas';
+import { AvisoDeEspera } from '../../shared/ui/AvisoDeEspera';
 import { MensajeDeError } from '../../shared/ui/MensajeDeError';
 import { SeccionMenu } from '../menu/SeccionMenu';
 import { EncabezadoTienda } from './EncabezadoTienda';
@@ -19,6 +20,11 @@ export function Tienda() {
       <EncabezadoTienda perfil={perfil.data} />
 
       <main className="mx-auto max-w-5xl space-y-10 px-4 py-8">
+        {/* Arriba, no junto al menú: en un celular el menú queda fuera de la
+            pantalla y el visitante nunca vería el aviso. Va ligado al perfil,
+            la primera petición que "despierta" al servidor gratuito. */}
+        <AvisoDeEspera cargando={perfil.isPending} />
+
         {perfil.isError && !perfil.data ? (
           <MensajeDeError error={perfil.error} alReintentar={() => void perfil.refetch()} />
         ) : (

@@ -6,7 +6,8 @@
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { perfilDePrueba, simularApi } from '../../shared/pruebas/api-simulada';
 import { renderizarConProveedores } from '../../shared/pruebas/renderizar';
 import { Tienda } from './Tienda';
@@ -24,6 +25,23 @@ describe('Tienda', () => {
     expect(screen.getByText('Cargando el menú…')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Horarios' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it('si el servidor tarda, avisa ANTES de los horarios (visible en el celular sin scroll)', () => {
+    vi.useFakeTimers();
+    simularApi({ perfil: 'pendiente', menu: 'pendiente' });
+
+    renderizarConProveedores(<Tienda />);
+    expect(screen.queryByText(/Estamos preparando todo/)).not.toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    const aviso = screen.getByText(/Estamos preparando todo/);
+    const horarios = screen.getByRole('heading', { name: 'Horarios' });
+    // DOCUMENT_POSITION_FOLLOWING: "horarios" aparece DESPUÉS del aviso en la página
+    expect(aviso.compareDocumentPosition(horarios) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it('muestra los datos del restaurante que llegan de la API', async () => {
