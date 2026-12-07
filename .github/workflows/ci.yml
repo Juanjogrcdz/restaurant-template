@@ -90,6 +90,11 @@ jobs:
 
       - name: Build de producción
         run: pnpm build
+        # El job usa NODE_ENV=test para las pruebas; el build necesita
+        # producción o Vite empaqueta React de desarrollo (la guardia de
+        # apps/web/vite.config.ts lo detecta y falla).
+        env:
+          NODE_ENV: production
 
   docker:
     name: Imágenes Docker (build + prueba de humo)

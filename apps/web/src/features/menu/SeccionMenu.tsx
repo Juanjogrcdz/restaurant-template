@@ -17,9 +17,7 @@ export function SeccionMenu({ moneda }: { moneda: Moneda | undefined }) {
   }
 
   if (!menu.data || !moneda) {
-    return (
-      <EsqueletoMenu />
-    );
+    return <EsqueletoMenu />;
   }
 
   const { categorias, etiquetas } = menu.data;
