@@ -1,7 +1,10 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registrarModuloCatalogo } from './modules/catalogo';
+import { crearCatalogoContract } from './modules/catalogo/contracts/catalogo-contract';
+import { registrarModuloPedidos } from './modules/pedidos';
 import { registrarModuloRestaurante } from './modules/restaurante';
+import { crearRestauranteContract } from './modules/restaurante/contracts/restaurante-contract';
 import { env } from './shared/config/env';
 import type { Dependencias } from './shared/dependencias';
 import { registrarManejoDeErrores } from './shared/http/errores';
@@ -48,6 +51,12 @@ export async function construirApp({
   // Módulos de negocio
   registrarModuloRestaurante(app, dependencias);
   registrarModuloCatalogo(app, dependencias);
+  // Pedidos depende de los otros dos módulos SOLO a través de sus contratos.
+  // app.ts es el único lugar que conoce a todos y los conecta.
+  registrarModuloPedidos(app, dependencias, {
+    restaurante: crearRestauranteContract(dependencias),
+    catalogo: crearCatalogoContract(dependencias),
+  });
 
   return app;
 }
