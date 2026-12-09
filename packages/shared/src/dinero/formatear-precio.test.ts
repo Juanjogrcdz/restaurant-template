@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatearPrecio } from './formato-precio';
+import { formatearPrecio } from './formatear-precio';
 
 /** Intl usa espacios especiales (no separables); se normalizan para comparar. */
 const normalizar = (texto: string) => texto.replace(/\s/g, ' ');
@@ -14,9 +14,13 @@ describe('formatearPrecio', () => {
     expect(normalizar(formatearPrecio(precio, moneda, formato))).toBe(esperado);
   });
 
-  it('no depende del idioma del navegador del visitante', () => {
-    // jsdom simula un navegador en inglés; el precio sigue el formato del restaurante
-    expect(navigator.language).toMatch(/^en/);
+  it('no depende del idioma del entorno donde corre (navegador o servidor)', () => {
+    const conIdiomaDelEntorno = new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: 'COP',
+    }).format(32000);
+
+    expect(conIdiomaDelEntorno).not.toBe(formatearPrecio('32000.00', 'COP', 'es-CO'));
     expect(normalizar(formatearPrecio('32000.00', 'COP', 'es-CO'))).toBe('$ 32.000');
   });
 });

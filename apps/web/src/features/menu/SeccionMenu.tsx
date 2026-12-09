@@ -1,10 +1,10 @@
+import type { Moneda } from '@restaurante/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Esqueleto } from '../../shared/ui/Esqueleto';
 import { MensajeDeError } from '../../shared/ui/MensajeDeError';
 import { consultaMenu } from './consulta-menu';
 import { FiltrosEtiquetas } from './FiltrosEtiquetas';
-import type { Moneda } from './formato-precio';
 import { TarjetaPlato } from './TarjetaPlato';
 
 /** `moneda` llega del perfil; mientras no llegue, se muestra el esqueleto. */

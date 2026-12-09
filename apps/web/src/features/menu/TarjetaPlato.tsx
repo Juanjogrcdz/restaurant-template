@@ -1,5 +1,4 @@
-import type { PlatoPublico } from '@restaurante/shared';
-import { formatearPrecio, type Moneda } from './formato-precio';
+import { formatearPrecio, type Moneda, type PlatoPublico } from '@restaurante/shared';
 
 export function TarjetaPlato({ plato, moneda }: { plato: PlatoPublico; moneda: Moneda }) {
   return (
