@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { cerrarConexion, db } from '../../../shared/db/cliente';
+import { datosDemo } from '../../../db/seed/datos-demo';
 import { crearRestauranteContract } from './restaurante-contract';
 
 afterAll(async () => {
@@ -23,5 +24,17 @@ describe('restauranteContract.estaAbiertoAhora', () => {
     });
 
     await expect(contrato.estaAbiertoAhora()).resolves.toBe(false);
+  });
+});
+
+describe('restauranteContract.obtenerDatosDeVenta', () => {
+  it('devuelve solo el teléfono, la moneda y el formato regional', async () => {
+    const contrato = crearRestauranteContract({ db, reloj: () => new Date() });
+
+    await expect(contrato.obtenerDatosDeVenta()).resolves.toEqual({
+      telefonoWhatsapp: datosDemo.configuracion.telefonoWhatsapp,
+      monedaCodigo: datosDemo.configuracion.monedaCodigo,
+      formatoRegional: datosDemo.configuracion.formatoRegional,
+    });
   });
 });
