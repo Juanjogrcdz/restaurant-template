@@ -27,6 +27,15 @@ const esquemaEnv = z.object({
         .map((origen) => origen.trim())
         .filter(Boolean),
     ),
+
+  // --- Límite de solicitudes por IP (ESPECIFICACION §5.1), por minuto ---
+  LIMITE_GENERAL_POR_MINUTO: z.coerce.number().int().positive().default(100),
+  LIMITE_CREAR_PEDIDO_POR_MINUTO: z.coerce.number().int().positive().default(5),
+  LIMITE_CONSULTAR_PEDIDO_POR_MINUTO: z.coerce.number().int().positive().default(30),
+  // true SOLO detrás de un proxy de confianza (Render, Koyeb, Fly...): la IP real
+  // del visitante llega en X-Forwarded-For. Sin proxy, cualquiera podría inventar
+  // ese encabezado y saltarse el límite cambiando de "IP" en cada petición.
+  TRUST_PROXY: z.stringbool().default(false),
 });
 
 export type Env = z.infer<typeof esquemaEnv>;

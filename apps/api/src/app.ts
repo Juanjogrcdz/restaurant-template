@@ -1,4 +1,5 @@
 import cors from '@fastify/cors';
+import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registrarModuloCatalogo } from './modules/catalogo';
 import { crearCatalogoContract } from './modules/catalogo/contracts/catalogo-contract';
@@ -7,13 +8,15 @@ import { registrarModuloRestaurante } from './modules/restaurante';
 import { crearRestauranteContract } from './modules/restaurante/contracts/restaurante-contract';
 import { env } from './shared/config/env';
 import type { Dependencias } from './shared/dependencias';
-import { registrarManejoDeErrores } from './shared/http/errores';
+import { ErrorDeAplicacion, registrarManejoDeErrores } from './shared/http/errores';
 import { registrarRutaSalud } from './shared/http/ruta-salud';
 
 interface OpcionesApp {
   db: Dependencias['db'];
   /** Opcional: por defecto, el reloj real. Las pruebas pueden "detener el tiempo". */
   reloj?: Dependencias['reloj'];
+  /** Opcional: por defecto, TRUST_PROXY del entorno. Ver shared/config/env.ts. */
+  confiarEnProxy?: boolean;
 }
 
 /**
@@ -28,10 +31,13 @@ interface OpcionesApp {
 export async function construirApp({
   db,
   reloj = () => new Date(),
+  confiarEnProxy = env.TRUST_PROXY,
 }: OpcionesApp): Promise<FastifyInstance> {
   const dependencias: Dependencias = { db, reloj };
 
   const app = Fastify({
+    // Detrás de un proxy, request.ip sale de X-Forwarded-For (la IP del visitante)
+    trustProxy: confiarEnProxy,
     logger: {
       level: env.LOG_LEVEL,
       // En desarrollo, logs legibles y con colores; en producción, JSON puro
@@ -42,7 +48,29 @@ export async function construirApp({
     },
   });
 
+  // Una respuesta 429 también debe llevar los encabezados CORS: si no, el
+  // navegador no puede leer el mensaje y lo trata como "sin conexión". Se
+  // cumple siempre: CORS es un gancho de TODA la app y el límite se engancha a
+  // cada RUTA, y Fastify corre primero los de la app (lo verifica una prueba).
   await app.register(cors, { origin: env.CORS_ORIGINS });
+
+  // Límite de solicitudes por IP (§5.1). Cada ruta puede fijar uno más estricto
+  // con `config.rateLimit`. Como un torniquete: deja pasar a todos, pero no a
+  // la misma persona 100 veces por minuto.
+  await app.register(rateLimit, {
+    global: true,
+    max: env.LIMITE_GENERAL_POR_MINUTO,
+    timeWindow: '1 minute',
+    // El plugin LANZA lo que devuelve esta función: con ErrorDeAplicacion, el
+    // manejador central responde con el formato estándar de errores.
+    errorResponseBuilder: (_request, contexto) =>
+      new ErrorDeAplicacion(
+        429,
+        'DEMASIADAS_SOLICITUDES',
+        `Hiciste demasiadas solicitudes seguidas. Intenta de nuevo en ${Math.ceil(contexto.ttl / 1000)} segundos.`,
+      ),
+  });
+
   registrarManejoDeErrores(app);
 
   // Infraestructura

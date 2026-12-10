@@ -24,6 +24,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { detallePedidos, pedidos } from '../../../../db/schema/pedidos';
 import type { BaseDeDatos } from '../../../../shared/db/cliente';
+import { env } from '../../../../shared/config/env';
 import { esViolacionDeUnicidad } from '../../../../shared/db/errores-postgres';
 import { ErrorDeAplicacion } from '../../../../shared/http/errores';
 import type { CatalogoContract } from '../../../catalogo/contracts/catalogo-contract';
@@ -176,10 +177,15 @@ export function registrarCrearPedido(
   app: FastifyInstance,
   dependencias: DependenciasCrearPedido,
 ): void {
-  app.post('/api/v1/pedidos', async (request, reply) => {
-    // Datos inválidos → Zod lanza y el manejador central responde 400 VALIDACION
-    const pedido = crearPedidoSchema.parse(request.body);
-    const creado = await crearPedido(pedido, dependencias);
-    return reply.code(201).send(creado);
-  });
+  app.post(
+    '/api/v1/pedidos',
+    // Límite estricto (§5.1): evita llenar la base de datos de pedidos falsos
+    { config: { rateLimit: { max: env.LIMITE_CREAR_PEDIDO_POR_MINUTO, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      // Datos inválidos → Zod lanza y el manejador central responde 400 VALIDACION
+      const pedido = crearPedidoSchema.parse(request.body);
+      const creado = await crearPedido(pedido, dependencias);
+      return reply.code(201).send(creado);
+    },
+  );
 }
