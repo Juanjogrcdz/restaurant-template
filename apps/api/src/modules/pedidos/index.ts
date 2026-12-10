@@ -9,6 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Dependencias } from '../../shared/dependencias';
 import type { CatalogoContract } from '../catalogo/contracts/catalogo-contract';
 import type { RestauranteContract } from '../restaurante/contracts/restaurante-contract';
+import { registrarConsultarEstadoPedido } from './features/consultar-estado-pedido/consultar-estado-pedido';
 import { registrarCrearPedido } from './features/crear-pedido/crear-pedido';
 
 export interface ContratosParaPedidos {
@@ -22,4 +23,5 @@ export function registrarModuloPedidos(
   contratos: ContratosParaPedidos,
 ): void {
   registrarCrearPedido(app, { db, ...contratos });
+  registrarConsultarEstadoPedido(app, { db });
 }
