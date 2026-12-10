@@ -103,6 +103,12 @@ describe('crearPedidoSchema', () => {
     expect(erroresDe({ ...pedidoValido, ...cambio })).toHaveProperty([campo]);
   });
 
+  it('teléfono vacío: el PRIMER mensaje pide escribirlo (no habla de formato)', () => {
+    expect(erroresDe({ ...pedidoValido, telefonoContacto: '   ' }).telefonoContacto?.[0]).toBe(
+      'Escribe tu teléfono',
+    );
+  });
+
   it('rechaza más de 30 líneas', () => {
     const items = Array.from({ length: 31 }, () => ({ platoId: PLATO, cantidad: 1 }));
 

@@ -46,6 +46,7 @@ export const crearPedidoSchema = z
     telefonoContacto: z
       .string()
       .trim()
+      .min(1, 'Escribe tu teléfono')
       .max(25)
       .regex(/^\+?[\d\s()-]+$/, 'Solo números, espacios, +, - y paréntesis')
       .refine((telefono) => {
