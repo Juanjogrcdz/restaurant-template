@@ -24,6 +24,8 @@ export class ErrorDeApi extends Error {
     readonly estado: number | null,
     readonly codigo: string,
     mensaje: string,
+    /** Información extra de la API (p. ej. qué platos se agotaron). */
+    readonly detalles?: unknown,
   ) {
     super(mensaje);
     this.name = 'ErrorDeApi';
@@ -39,20 +41,33 @@ async function leerJson(respuesta: Response): Promise<unknown> {
   }
 }
 
+export interface OpcionesPeticion {
+  signal?: AbortSignal;
+  /** Por defecto GET. Con `cuerpo` se envía como JSON. */
+  metodo?: 'GET' | 'POST';
+  cuerpo?: unknown;
+}
+
 /**
- * GET a la API validando la respuesta con `esquema`.
+ * Petición a la API validando la respuesta con `esquema`.
  * Siempre lanza `ErrorDeApi` (nunca un error genérico), así la interfaz tiene
  * una sola forma de decidir qué mensaje mostrar.
  */
 export async function pedirApi<Esquema extends z.ZodType>(
   ruta: string,
   esquema: Esquema,
-  opciones: { signal?: AbortSignal } = {},
+  opciones: OpcionesPeticion = {},
 ): Promise<z.output<Esquema>> {
+  const conCuerpo = opciones.cuerpo !== undefined;
   let respuesta: Response;
   try {
     respuesta = await fetch(`${URL_API}${ruta}`, {
-      headers: { Accept: 'application/json' },
+      method: opciones.metodo ?? 'GET',
+      headers: {
+        Accept: 'application/json',
+        ...(conCuerpo && { 'Content-Type': 'application/json' }),
+      },
+      ...(conCuerpo && { body: JSON.stringify(opciones.cuerpo) }),
       signal: opciones.signal,
     });
   } catch (error) {
@@ -70,8 +85,8 @@ export async function pedirApi<Esquema extends z.ZodType>(
   if (!respuesta.ok) {
     const errorConocido = errorApiSchema.safeParse(cuerpo);
     if (errorConocido.success) {
-      const { codigo, mensaje } = errorConocido.data.error;
-      throw new ErrorDeApi(respuesta.status, codigo, mensaje);
+      const { codigo, mensaje, detalles } = errorConocido.data.error;
+      throw new ErrorDeApi(respuesta.status, codigo, mensaje, detalles);
     }
     // Ej.: un proxy o balanceador respondió con HTML en lugar de nuestra API
     throw new ErrorDeApi(

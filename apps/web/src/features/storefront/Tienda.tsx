@@ -4,6 +4,7 @@ import { AvisoDeEspera } from '../../shared/ui/AvisoDeEspera';
 import { MensajeDeError } from '../../shared/ui/MensajeDeError';
 import { BarraCarrito } from '../carrito/BarraCarrito';
 import { SeccionMenu } from '../menu/SeccionMenu';
+import { BuscarPedido } from '../pedido/BuscarPedido';
 import { EncabezadoTienda } from './EncabezadoTienda';
 import { SeccionHorarios } from './SeccionHorarios';
 import { SeccionUbicacion } from './SeccionUbicacion';
@@ -42,6 +43,8 @@ export function Tienda() {
           </h2>
           <SeccionMenu moneda={perfil.data} />
         </section>
+
+        <BuscarPedido />
       </main>
 
       <BarraCarrito perfil={perfil.data} />

@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { ProveedorDeCarrito } from './features/carrito/ProveedorDeCarrito';
 import { crearClienteDeConsultas } from './shared/api/cliente-de-consultas';
@@ -21,7 +22,9 @@ createRoot(contenedor).render(
     <QueryClientProvider client={crearClienteDeConsultas()}>
       <ProveedorDeTema>
         <ProveedorDeCarrito>
-          <App />
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
         </ProveedorDeCarrito>
       </ProveedorDeTema>
     </QueryClientProvider>
