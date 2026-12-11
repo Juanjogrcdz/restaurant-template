@@ -10,7 +10,9 @@ import type { BaseDeDatos } from '../db/cliente';
  * negocio, por eso vive en `shared/` y no en un módulo.
  */
 export function registrarRutaSalud(app: FastifyInstance, db: BaseDeDatos): void {
-  app.get('/api/v1/salud', async (_request, reply) => {
+  // Sin límite de solicitudes: la plataforma la consulta seguido para saber si
+  // la API está viva; bloquearla haría creer que se cayó.
+  app.get('/api/v1/salud', { config: { rateLimit: false } }, async (_request, reply) => {
     const tiempoActivoSeg = Math.round(process.uptime());
 
     try {

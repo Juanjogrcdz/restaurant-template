@@ -3,7 +3,12 @@
  * según la URL, como un actor de doblaje que lee el guion de la API real.
  * Los datos cumplen los mismos esquemas de shared que la API verdadera.
  */
-import type { MenuPublico, PerfilRestaurante } from '@restaurante/shared';
+import type {
+  MenuPublico,
+  PedidoCreado,
+  PedidoPublico,
+  PerfilRestaurante,
+} from '@restaurante/shared';
 import { vi } from 'vitest';
 
 export const perfilDePrueba: PerfilRestaurante = {
@@ -77,11 +82,39 @@ function filtrarMenu(menu: MenuPublico, slug: string | null): MenuPublico {
   return { ...menu, categorias };
 }
 
+export const pedidoCreadoDePrueba: PedidoCreado = {
+  codigoCorto: 'PED-7K3QX',
+  total: '16000.00',
+  whatsappUrl: 'https://wa.me/573001112233?text=Pedido%20PED-7K3QX',
+};
+
+export const pedidoPublicoDePrueba: PedidoPublico = {
+  codigoCorto: 'PED-7K3QX',
+  estado: 'EN_PROCESO',
+  items: [
+    { nombre: 'Arepa con queso', cantidad: 2, subtotal: '16000.00' },
+    { nombre: 'Flan de coco', cantidad: 1, subtotal: '6500.00' },
+  ],
+  total: '22500.00',
+  tipoEntrega: 'DOMICILIO',
+  creadoEn: '2026-12-01T17:05:00.000Z', // 12:05 p. m. en Bogotá
+};
+
+function urlDe(entrada: RequestInfo | URL): URL {
+  const texto =
+    typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+  return new URL(texto, 'http://localhost');
+}
+
 type Respuesta = { estado: number; cuerpo: unknown } | 'pendiente';
 
 export interface OpcionesApi {
   perfil?: Respuesta;
   menu?: Respuesta;
+  /** POST /api/v1/pedidos */
+  crearPedido?: Respuesta;
+  /** GET /api/v1/pedidos/:codigo */
+  pedido?: Respuesta;
 }
 
 /**
@@ -101,10 +134,8 @@ export function simularApi(opciones: OpcionesApi = {}) {
           }),
         );
 
-  const fetchFalso = vi.fn((entrada: RequestInfo | URL) => {
-    const texto =
-      typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
-    const url = new URL(texto, 'http://localhost');
+  const fetchFalso = vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+    const url = urlDe(entrada);
     if (url.pathname === '/api/v1/restaurante') {
       return responder(actuales.perfil ?? { estado: 200, cuerpo: perfilDePrueba });
     }
@@ -116,6 +147,12 @@ export function simularApi(opciones: OpcionesApi = {}) {
         },
       );
     }
+    if (url.pathname === '/api/v1/pedidos' && init?.method === 'POST') {
+      return responder(actuales.crearPedido ?? { estado: 201, cuerpo: pedidoCreadoDePrueba });
+    }
+    if (url.pathname.startsWith('/api/v1/pedidos/')) {
+      return responder(actuales.pedido ?? { estado: 200, cuerpo: pedidoPublicoDePrueba });
+    }
     return responder({
       estado: 404,
       cuerpo: { error: { codigo: 'RUTA_NO_ENCONTRADA', mensaje: '' } },
@@ -125,6 +162,13 @@ export function simularApi(opciones: OpcionesApi = {}) {
   vi.stubGlobal('fetch', fetchFalso);
   return {
     fetchFalso,
+    /** Cuerpos (ya parseados) de cada POST /api/v1/pedidos, en orden. */
+    pedidosEnviados: () =>
+      fetchFalso.mock.calls
+        .filter(([, init]) => init?.method === 'POST')
+        .map(([, init]) => JSON.parse(init?.body as string) as unknown),
+    /** Rutas pedidas (sin dominio ni parámetros), en orden. */
+    rutasPedidas: () => fetchFalso.mock.calls.map(([entrada]) => urlDe(entrada).pathname),
     cambiar: (nuevas: OpcionesApi) => {
       actuales = nuevas;
     },

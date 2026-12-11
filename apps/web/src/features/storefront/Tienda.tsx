@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { consultaPerfilRestaurante } from '../../shared/api/consultas';
 import { AvisoDeEspera } from '../../shared/ui/AvisoDeEspera';
 import { MensajeDeError } from '../../shared/ui/MensajeDeError';
+import { BarraCarrito } from '../carrito/BarraCarrito';
 import { SeccionMenu } from '../menu/SeccionMenu';
+import { BuscarPedido } from '../pedido/BuscarPedido';
 import { EncabezadoTienda } from './EncabezadoTienda';
 import { SeccionHorarios } from './SeccionHorarios';
 import { SeccionUbicacion } from './SeccionUbicacion';
@@ -19,7 +21,8 @@ export function Tienda() {
     <div className="min-h-screen">
       <EncabezadoTienda perfil={perfil.data} />
 
-      <main className="mx-auto max-w-5xl space-y-10 px-4 py-8">
+      {/* pb-28: espacio para que la barra del pedido no tape el último plato */}
+      <main className="mx-auto max-w-5xl space-y-10 px-4 pt-8 pb-28">
         {/* Arriba, no junto al menú: en un celular el menú queda fuera de la
             pantalla y el visitante nunca vería el aviso. Va ligado al perfil,
             la primera petición que "despierta" al servidor gratuito. */}
@@ -40,7 +43,11 @@ export function Tienda() {
           </h2>
           <SeccionMenu moneda={perfil.data} />
         </section>
+
+        <BuscarPedido />
       </main>
+
+      <BarraCarrito perfil={perfil.data} />
     </div>
   );
 }

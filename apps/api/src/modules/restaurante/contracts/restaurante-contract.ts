@@ -10,9 +10,21 @@ import type { Dependencias } from '../../../shared/dependencias';
 import { leerConfiguracion, leerHorarios } from '../consultas';
 import { estaAbierto } from '../domain/horario';
 
+/** Lo que un pedido necesita saber del restaurante para armar el mensaje. */
+export interface DatosDeVenta {
+  /** Número de WhatsApp en formato internacional, solo dígitos (573001234567). */
+  telefonoWhatsapp: string;
+  /** Código ISO 4217 (COP, USD...). */
+  monedaCodigo: string;
+  /** Etiqueta BCP 47 (es-CO, en-US...). Ver ADR-14. */
+  formatoRegional: string;
+}
+
 export interface RestauranteContract {
-  /** ¿El restaurante acepta pedidos en este instante? (lo usará crear-pedido) */
+  /** ¿El restaurante acepta pedidos en este instante? (lo usa crear-pedido) */
   estaAbiertoAhora(): Promise<boolean>;
+  /** Datos de contacto y de moneda para el mensaje de WhatsApp del pedido. */
+  obtenerDatosDeVenta(): Promise<DatosDeVenta>;
 }
 
 export function crearRestauranteContract({ db, reloj }: Dependencias): RestauranteContract {
@@ -20,6 +32,11 @@ export function crearRestauranteContract({ db, reloj }: Dependencias): Restauran
     async estaAbiertoAhora() {
       const [configuracion, turnos] = await Promise.all([leerConfiguracion(db), leerHorarios(db)]);
       return estaAbierto(turnos, reloj(), configuracion.zonaHoraria);
+    },
+
+    async obtenerDatosDeVenta() {
+      const { telefonoWhatsapp, monedaCodigo, formatoRegional } = await leerConfiguracion(db);
+      return { telefonoWhatsapp, monedaCodigo, formatoRegional };
     },
   };
 }

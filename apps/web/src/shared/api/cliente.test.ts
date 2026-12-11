@@ -1,4 +1,4 @@
-import { perfilRestauranteSchema } from '@restaurante/shared';
+import { pedidoCreadoSchema, perfilRestauranteSchema } from '@restaurante/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorDeApi, esReintentable, pedirApi } from './cliente';
 
@@ -69,6 +69,52 @@ describe('pedirApi', () => {
 
     expect(error).toMatchObject({ estado: 503, codigo: 'RESTAURANTE_NO_CONFIGURADO' });
     expect(error.message).toBe('Falta configurar');
+  });
+
+  it('conserva los detalles del error (p. ej. qué platos se agotaron)', async () => {
+    simularFetch(() =>
+      json(
+        { error: { codigo: 'PLATO_AGOTADO', mensaje: 'Agotado', detalles: { platoIds: ['p1'] } } },
+        409,
+      ),
+    );
+
+    const error = await errorDe(pedirApi('/api/v1/pedidos', pedidoCreadoSchema));
+
+    expect(error.detalles).toEqual({ platoIds: ['p1'] });
+  });
+
+  it('con cuerpo hace POST y lo envía como JSON', async () => {
+    const respuesta = {
+      codigoCorto: 'PED-7K3QX',
+      total: '8000.00',
+      whatsappUrl: 'https://wa.me/573001234567?text=hola',
+    };
+    simularFetch(() => json(respuesta, 201));
+
+    const datos = await pedirApi('/api/v1/pedidos', pedidoCreadoSchema, {
+      metodo: 'POST',
+      cuerpo: { nombreCliente: 'Ana' },
+    });
+
+    expect(datos).toEqual(respuesta);
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(init).toMatchObject({
+      method: 'POST',
+      body: '{"nombreCliente":"Ana"}',
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  it('sin cuerpo hace GET sin Content-Type', async () => {
+    simularFetch(() => json(perfilValido));
+
+    await pedirApi('/api/v1/restaurante', perfilRestauranteSchema);
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(init?.method).toBe('GET');
+    expect(init?.body).toBeUndefined();
+    expect(init?.headers).not.toHaveProperty('Content-Type');
   });
 
   it('usa ERROR_DESCONOCIDO si el error no viene en el formato de la API', async () => {

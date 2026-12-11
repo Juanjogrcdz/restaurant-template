@@ -1,7 +1,12 @@
-import type { PlatoPublico } from '@restaurante/shared';
-import { formatearPrecio, type Moneda } from './formato-precio';
+import { formatearPrecio, type Moneda, type PlatoPublico } from '@restaurante/shared';
+import { cantidadDe } from '../carrito/carrito';
+import { useCarrito } from '../carrito/ProveedorDeCarrito';
+import { SelectorCantidad } from '../carrito/SelectorCantidad';
 
 export function TarjetaPlato({ plato, moneda }: { plato: PlatoPublico; moneda: Moneda }) {
+  const carrito = useCarrito();
+  const cantidad = cantidadDe(carrito.lineas, plato.id);
+
   return (
     <article
       className={`flex gap-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm ${
@@ -48,6 +53,28 @@ export function TarjetaPlato({ plato, moneda }: { plato: PlatoPublico; moneda: M
             </span>
           ))}
         </div>
+
+        {/* Un plato agotado se ve en el menú, pero no se puede pedir */}
+        {plato.disponible && (
+          <div className="mt-3 flex justify-end">
+            {cantidad === 0 ? (
+              <button
+                type="button"
+                onClick={() => carrito.agregar(plato.id)}
+                aria-label={`Agregar ${plato.nombre} al pedido`}
+                className="rounded-full bg-primario px-4 py-1.5 text-sm font-semibold text-sobre-primario hover:opacity-90"
+              >
+                Agregar
+              </button>
+            ) : (
+              <SelectorCantidad
+                nombre={plato.nombre}
+                cantidad={cantidad}
+                alCambiar={(nueva) => carrito.cambiarCantidad(plato.id, nueva)}
+              />
+            )}
+          </div>
+        )}
       </div>
     </article>
   );
