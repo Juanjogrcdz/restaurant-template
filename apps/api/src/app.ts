@@ -10,6 +10,7 @@ import { env } from './shared/config/env';
 import type { Dependencias } from './shared/dependencias';
 import { ErrorDeAplicacion, registrarManejoDeErrores } from './shared/http/errores';
 import { registrarRutaSalud } from './shared/http/ruta-salud';
+import { serializarError } from './shared/http/serializar-error';
 
 interface OpcionesApp {
   db: Dependencias['db'];
@@ -17,6 +18,11 @@ interface OpcionesApp {
   reloj?: Dependencias['reloj'];
   /** Opcional: por defecto, TRUST_PROXY del entorno. Ver shared/config/env.ts. */
   confiarEnProxy?: boolean;
+  /**
+   * Opcional, para pruebas: los logs de nivel error se escriben aquí (en vez
+   * de la consola) para poder revisar QUÉ se registra.
+   */
+  destinoDeLogs?: { write: (linea: string) => void };
 }
 
 /**
@@ -32,6 +38,7 @@ export async function construirApp({
   db,
   reloj = () => new Date(),
   confiarEnProxy = env.TRUST_PROXY,
+  destinoDeLogs,
 }: OpcionesApp): Promise<FastifyInstance> {
   const dependencias: Dependencias = { db, reloj };
 
@@ -39,12 +46,18 @@ export async function construirApp({
     // Detrás de un proxy, request.ip sale de X-Forwarded-For (la IP del visitante)
     trustProxy: confiarEnProxy,
     logger: {
-      level: env.LOG_LEVEL,
-      // En desarrollo, logs legibles y con colores; en producción, JSON puro
-      // (más eficiente y fácil de procesar por las plataformas de logs).
-      ...(env.NODE_ENV === 'development' && {
-        transport: { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss' } },
-      }),
+      // Los errores se registran SIN datos personales (ver serializar-error.ts)
+      serializers: { err: serializarError },
+      ...(destinoDeLogs
+        ? { level: 'error', stream: destinoDeLogs }
+        : {
+            level: env.LOG_LEVEL,
+            // En desarrollo, logs legibles y con colores; en producción, JSON
+            // puro (más eficiente y fácil de procesar por las plataformas de logs).
+            ...(env.NODE_ENV === 'development' && {
+              transport: { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss' } },
+            }),
+          }),
     },
   });
 
