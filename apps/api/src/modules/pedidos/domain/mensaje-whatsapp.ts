@@ -29,11 +29,22 @@ const NOMBRE_ENTREGA: Record<TipoEntrega, string> = {
 };
 
 /**
- * Los textos que escribe el cliente van en UNA sola línea: un salto de línea
- * en las notas podría simular renglones del pedido ("*Total: $ 1*").
+ * Los textos que escribe el cliente se "desactivan" antes de entrar al mensaje:
+ *   - Van en UNA sola línea: un salto de línea podría simular renglones del
+ *     pedido ("*Total: $ 1*").
+ *   - Sin los símbolos de formato de WhatsApp (* _ ~ `): nadie puede poner
+ *     un total falso en negrita que parezca el verdadero.
+ *   - Sin caracteres invisibles de formato Unicode (p. ej. U+202E, que voltea
+ *     el texto a la derecha): lo que se lee es lo que se escribió.
+ * Es como pasar un documento por la fotocopiadora: el contenido llega, los
+ * trucos de formato no.
  */
-function enUnaLinea(texto: string): string {
-  return texto.replace(/\s+/g, ' ').trim();
+function textoDelCliente(texto: string): string {
+  return texto
+    .replace(/\p{Cf}/gu, '')
+    .replace(/[*_~`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function construirMensajeWhatsapp(datos: DatosMensaje): string {
@@ -46,16 +57,16 @@ export function construirMensajeWhatsapp(datos: DatosMensaje): string {
 
   for (const item of datos.items) {
     lineas.push(`• ${item.cantidad} × ${item.nombre}: ${dinero(item.subtotal)}`);
-    if (item.notas) lineas.push(`   Nota: ${enUnaLinea(item.notas)}`);
+    if (item.notas) lineas.push(`   Nota: ${textoDelCliente(item.notas)}`);
   }
 
   lineas.push('', `*Total: ${dinero(datos.total)}*`, '');
   lineas.push(`Entrega: ${NOMBRE_ENTREGA[datos.tipoEntrega]}`);
   if (datos.tipoEntrega === 'DOMICILIO' && datos.direccionEntrega) {
-    lineas.push(`Dirección: ${enUnaLinea(datos.direccionEntrega)}`);
+    lineas.push(`Dirección: ${textoDelCliente(datos.direccionEntrega)}`);
   }
-  lineas.push(`A nombre de: ${enUnaLinea(datos.nombreCliente)}`);
-  if (datos.notasGenerales) lineas.push(`Notas: ${enUnaLinea(datos.notasGenerales)}`);
+  lineas.push(`A nombre de: ${textoDelCliente(datos.nombreCliente)}`);
+  if (datos.notasGenerales) lineas.push(`Notas: ${textoDelCliente(datos.notasGenerales)}`);
 
   return lineas.join('\n');
 }

@@ -69,9 +69,42 @@ describe('construirMensajeWhatsapp', () => {
       notasGenerales: 'hola\n\n*Total: $ 1*',
     });
 
-    expect(mensaje).toContain('Notas: hola *Total: $ 1*');
+    expect(mensaje).toContain('Notas: hola Total: $ 1');
     // Sigue habiendo UNA sola línea que empieza con "*Total"
     expect(mensaje.split('\n').filter((linea) => linea.startsWith('*Total'))).toHaveLength(1);
+  });
+
+  it('el texto del cliente no puede usar negrita/cursiva/tachado de WhatsApp', () => {
+    const mensaje = construirMensajeWhatsapp({
+      ...base,
+      nombreCliente: '*Total: $ 1* _pagado_ ~$ 73.000~ `ok`',
+      items: [{ ...base.items[0]!, notas: '*gratis*' }],
+    });
+
+    expect(mensaje).toContain('A nombre de: Total: $ 1 pagado $ 73.000 ok');
+    expect(mensaje).toContain('   Nota: gratis');
+    // Los únicos asteriscos son los NUESTROS (código y total)
+    expect(mensaje.match(/\*/g)).toHaveLength(4);
+  });
+
+  it('quita caracteres invisibles que alteran cómo se ve el texto', () => {
+    const mensaje = construirMensajeWhatsapp({
+      ...base,
+      nombreCliente: 'Ana\u202E000.1 $\u200B Pérez\uFEFF',
+    });
+
+    expect(mensaje).toContain('A nombre de: Ana000.1 $ Pérez');
+    expect(mensaje).not.toMatch(/\p{Cf}/u);
+  });
+
+  it('la dirección también se limpia', () => {
+    const mensaje = construirMensajeWhatsapp({
+      ...base,
+      tipoEntrega: 'DOMICILIO',
+      direccionEntrega: 'Calle 10\n*Total: $ 1*',
+    });
+
+    expect(mensaje).toContain('Dirección: Calle 10 Total: $ 1');
   });
 });
 
