@@ -18,6 +18,8 @@ export default defineProject({
     env: {
       NODE_ENV: 'test',
       LOG_LEVEL: 'silent',
+      // Solo para pruebas: un secreto conocido y sin valor fuera de ellas
+      SESION_SECRETO: 'secreto-de-pruebas-que-no-se-usa-en-ningun-despliegue',
     },
   },
 });

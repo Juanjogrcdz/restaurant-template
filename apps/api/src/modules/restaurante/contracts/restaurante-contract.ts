@@ -25,6 +25,8 @@ export interface RestauranteContract {
   estaAbiertoAhora(): Promise<boolean>;
   /** Datos de contacto y de moneda para el mensaje de WhatsApp del pedido. */
   obtenerDatosDeVenta(): Promise<DatosDeVenta>;
+  /** Zona horaria IANA del local (la usa seguridad para el vencimiento de sesiones). */
+  obtenerZonaHoraria(): Promise<string>;
 }
 
 export function crearRestauranteContract({ db, reloj }: Dependencias): RestauranteContract {
@@ -37,6 +39,10 @@ export function crearRestauranteContract({ db, reloj }: Dependencias): Restauran
     async obtenerDatosDeVenta() {
       const { telefonoWhatsapp, monedaCodigo, formatoRegional } = await leerConfiguracion(db);
       return { telefonoWhatsapp, monedaCodigo, formatoRegional };
+    },
+
+    async obtenerZonaHoraria() {
+      return (await leerConfiguracion(db)).zonaHoraria;
     },
   };
 }

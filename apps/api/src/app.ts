@@ -6,6 +6,8 @@ import { crearCatalogoContract } from './modules/catalogo/contracts/catalogo-con
 import { registrarModuloPedidos } from './modules/pedidos';
 import { registrarModuloRestaurante } from './modules/restaurante';
 import { crearRestauranteContract } from './modules/restaurante/contracts/restaurante-contract';
+import { registrarModuloSeguridad } from './modules/seguridad';
+import { crearSeguridadContract } from './modules/seguridad/contracts/seguridad-contract';
 import { env } from './shared/config/env';
 import type { Dependencias } from './shared/dependencias';
 import { ErrorDeAplicacion, registrarManejoDeErrores } from './shared/http/errores';
@@ -89,15 +91,20 @@ export async function construirApp({
   // Infraestructura
   registrarRutaSalud(app, db);
 
-  // Módulos de negocio
-  registrarModuloRestaurante(app, dependencias);
-  registrarModuloCatalogo(app, dependencias);
-  // Pedidos depende de los otros dos módulos SOLO a través de sus contratos.
-  // app.ts es el único lugar que conoce a todos y los conecta.
-  registrarModuloPedidos(app, dependencias, {
+  // Contratos: las "ventanillas" por las que los módulos se hablan. app.ts es
+  // el único lugar que conoce a todos y los conecta.
+  const contratos = {
     restaurante: crearRestauranteContract(dependencias),
     catalogo: crearCatalogoContract(dependencias),
-  });
+    seguridad: crearSeguridadContract(dependencias),
+  };
+
+  // Módulos de negocio. Seguridad va primero: registra cookies y JWT, que
+  // usan los guardias de las rutas administrativas de los demás.
+  await registrarModuloSeguridad(app, dependencias, contratos);
+  registrarModuloRestaurante(app, dependencias);
+  registrarModuloCatalogo(app, dependencias);
+  registrarModuloPedidos(app, dependencias, contratos);
 
   return app;
 }

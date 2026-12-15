@@ -38,3 +38,11 @@ describe('restauranteContract.obtenerDatosDeVenta', () => {
     });
   });
 });
+
+describe('restauranteContract.obtenerZonaHoraria', () => {
+  it('devuelve la zona horaria configurada', async () => {
+    const contrato = crearRestauranteContract({ db, reloj: () => new Date() });
+
+    await expect(contrato.obtenerZonaHoraria()).resolves.toBe(datosDemo.configuracion.zonaHoraria);
+  });
+});
