@@ -81,9 +81,14 @@ export function LayoutPanel() {
               Catálogo
             </NavLink>
             {sesion.rol === 'ADMIN' && (
-              <NavLink to="/admin/perfil" className={claseEnlace}>
-                Perfil del restaurante
-              </NavLink>
+              <>
+                <NavLink to="/admin/perfil" className={claseEnlace}>
+                  Perfil del restaurante
+                </NavLink>
+                <NavLink to="/admin/equipo" className={claseEnlace}>
+                  Equipo
+                </NavLink>
+              </>
             )}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">

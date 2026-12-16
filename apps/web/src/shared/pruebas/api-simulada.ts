@@ -10,6 +10,7 @@ import type {
   PedidoPublico,
   PerfilRestaurante,
   Sesion,
+  UsuarioPanel,
 } from '@restaurante/shared';
 import { vi } from 'vitest';
 
@@ -126,6 +127,34 @@ export const sesionOperadorDePrueba: Sesion = {
   rol: 'OPERADOR',
 };
 
+/** El equipo del panel (slice #12): la dueña (la sesión de prueba), cocina y alguien que ya no está. */
+export const ID_DUENA = '0b5f0c3e-0000-4000-8000-000000000001';
+export const ID_COCINA = '0b5f0c3e-0000-4000-8000-000000000002';
+export const ID_ANTIGUO = '0b5f0c3e-0000-4000-8000-000000000003';
+export const equipoDePrueba: UsuarioPanel[] = [
+  {
+    id: ID_DUENA,
+    email: 'duena@fonda.test',
+    rol: 'ADMIN',
+    activo: true,
+    creadoEn: '2026-01-02T15:00:00.000Z',
+  },
+  {
+    id: ID_COCINA,
+    email: 'cocina@fonda.test',
+    rol: 'OPERADOR',
+    activo: true,
+    creadoEn: '2026-02-03T15:00:00.000Z',
+  },
+  {
+    id: ID_ANTIGUO,
+    email: 'antiguo@fonda.test',
+    rol: 'OPERADOR',
+    activo: false,
+    creadoEn: '2026-03-04T15:00:00.000Z',
+  },
+];
+
 export const sinSesion = {
   estado: 401,
   cuerpo: { error: { codigo: 'SIN_SESION', mensaje: 'Inicia sesión para continuar.' } },
@@ -231,6 +260,9 @@ export function simularApi(opciones: OpcionesApi = {}) {
     const aMedida = actuales.rutas?.[`${metodo} ${url.pathname}`];
     if (aMedida) return responder(typeof aMedida === 'function' ? aMedida(cuerpo) : aMedida);
     if (url.pathname === '/api/v1/auth/sesion') return responder(actuales.sesion ?? sinSesion);
+    if (url.pathname === '/api/v1/admin/usuarios' && metodo === 'GET') {
+      return responder({ estado: 200, cuerpo: equipoDePrueba });
+    }
     if (url.pathname === '/api/v1/admin/catalogo') {
       return responder({ estado: 200, cuerpo: catalogoAdminDePrueba });
     }

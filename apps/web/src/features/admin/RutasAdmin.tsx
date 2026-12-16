@@ -6,6 +6,7 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { PaginaNoEncontrada } from '../../shared/ui/PaginaNoEncontrada';
 import { PaginaCatalogoAdmin } from './catalogo/PaginaCatalogoAdmin';
+import { PaginaEquipo } from './equipo/PaginaEquipo';
 import { PaginaPerfilAdmin } from './perfil/PaginaPerfilAdmin';
 import { LayoutPanel } from './sesion/LayoutPanel';
 import { PaginaIngreso } from './sesion/PaginaIngreso';
@@ -29,6 +30,14 @@ export default function RutasAdmin() {
           element={
             <SoloRoles roles={['ADMIN']}>
               <PaginaPerfilAdmin />
+            </SoloRoles>
+          }
+        />
+        <Route
+          path="equipo"
+          element={
+            <SoloRoles roles={['ADMIN']}>
+              <PaginaEquipo />
             </SoloRoles>
           }
         />
