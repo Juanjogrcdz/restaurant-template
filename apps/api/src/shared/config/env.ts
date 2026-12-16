@@ -35,10 +35,51 @@ export const esquemaEnv = z
     LIMITE_GENERAL_POR_MINUTO: z.coerce.number().int().positive().default(100),
     LIMITE_CREAR_PEDIDO_POR_MINUTO: z.coerce.number().int().positive().default(5),
     LIMITE_CONSULTAR_PEDIDO_POR_MINUTO: z.coerce.number().int().positive().default(30),
-    // true SOLO detrás de un proxy de confianza (Render, Koyeb, Fly...): la IP real
-    // del visitante llega en X-Forwarded-For. Sin proxy, cualquiera podría inventar
-    // ese encabezado y saltarse el límite cambiando de "IP" en cada petición.
-    TRUST_PROXY: z.stringbool().default(false),
+    // QUÉ direcciones son proxies NUESTROS (false = ninguno; la API recibe
+    // directo a los visitantes). Cada proxy AGREGA al final de X-Forwarded-For
+    // la IP de quien le habló. Fastify recorre la cadena desde la derecha
+    // mientras las IP sean de nuestros proxies y se queda con la primera que no
+    // lo es: la del visitante real. Lo de la izquierda lo pudo inventar cualquiera.
+    //
+    // Valores: false, o una lista separada por comas de IP, rangos CIDR o los
+    // nombres loopback / linklocal / uniquelocal (redes privadas, como la de
+    // Docker). Ejemplo detrás del nginx de docker-compose: uniquelocal.
+    //
+    // Se rechazan (auditoría Día 8):
+    //   - "true": confía en TODA la cadena; inventando una IP distinta en cada
+    //     intento se saltaban los límites de solicitudes (también el de login).
+    //   - un número de saltos ("1"): Fastify 5 ya no lo admite y, por
+    //     seguridad, con un número no confía en nada (todos compartirían un
+    //     mismo contador detrás del proxy).
+    TRUST_PROXY: z
+      .string()
+      .trim()
+      .default('false')
+      .refine((valor) => valor !== 'true', {
+        message:
+          'Indica QUÉ direcciones son tus proxies (ej. uniquelocal para la red de Docker). ' +
+          '"true" confía en cualquier X-Forwarded-For y permite saltarse los límites.',
+      })
+      .refine((valor) => !/^\d+$/.test(valor), {
+        message:
+          'Fastify 5 no admite un número de saltos: indica las direcciones de tus proxies ' +
+          '(ej. uniquelocal).',
+      })
+      .refine(
+        (valor) =>
+          valor === 'false' ||
+          valor
+            .split(',')
+            .map((parte) => parte.trim())
+            .every((parte) =>
+              /^(loopback|linklocal|uniquelocal|[0-9a-fA-F.:]+(\/\d{1,3})?)$/.test(parte),
+            ),
+        {
+          message:
+            'Usa false o IP, rangos CIDR o loopback/linklocal/uniquelocal separados por comas',
+        },
+      )
+      .transform((valor) => (valor === 'false' ? (false as const) : valor)),
 
     // --- Sesiones del panel (Fase 3) ---
     // Clave con la que la API FIRMA los pases de sesión: quien la conozca puede

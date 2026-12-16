@@ -42,7 +42,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-restaurante}:${POSTGRES_PASSWORD:-restaurante_dev}@postgres:5432/${POSTGRES_DB:-restaurante}
       CORS_ORIGINS: http://localhost:8080
       # Las peticiones llegan a través del proxy de nginx: la IP real viene en X-Forwarded-For
-      TRUST_PROXY: 'true'
+      # El nginx del servicio web vive en la red privada de Docker (ver .env.example)
+      TRUST_PROXY: uniquelocal
       SESION_SECRETO: ${SESION_SECRETO:?Falta SESION_SECRETO en el .env (ver .env.example)}
     ports:
       - '3000:3000'

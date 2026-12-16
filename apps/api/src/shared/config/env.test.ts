@@ -23,3 +23,30 @@ describe('Variables de entorno: SESION_SECRETO', () => {
     expect(esquemaEnv.safeParse({ ...ejemplo, NODE_ENV: 'production' }).success).toBe(false);
   });
 });
+
+describe('Variables de entorno: TRUST_PROXY (direcciones de nuestros proxies)', () => {
+  const leer = (TRUST_PROXY?: string) => esquemaEnv.safeParse({ ...minimas, TRUST_PROXY });
+
+  it.each([
+    [undefined, false],
+    ['false', false],
+    ['uniquelocal', 'uniquelocal'],
+    ['loopback, uniquelocal', 'loopback, uniquelocal'],
+    ['10.0.0.0/8', '10.0.0.0/8'],
+    ['::1', '::1'],
+  ] as const)('%s → %s', (valor, esperado) => {
+    expect(leer(valor).data?.TRUST_PROXY).toBe(esperado);
+  });
+
+  it('rechaza "true": confiaría en una IP que el atacante puede inventar', () => {
+    expect(leer('true').error?.issues[0]?.message).toMatch(/QUÉ direcciones/);
+  });
+
+  it('rechaza un número de saltos: Fastify 5 no confiaría en nada', () => {
+    expect(leer('1').error?.issues[0]?.message).toMatch(/número de saltos/);
+  });
+
+  it.each(['cualquiera', '1.2.3.4; rm -rf', 'uniquelocal,,'])('rechaza %j', (valor) => {
+    expect(leer(valor).success).toBe(false);
+  });
+});

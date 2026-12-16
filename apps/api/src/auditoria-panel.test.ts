@@ -1,0 +1,162 @@
+/**
+ * AUDITORÍA PERMANENTE DEL PANEL (Día 8): cada ruta /api/v1/admin/* exige
+ * sesión, y el OPERADOR recibe 403 en las exclusivas del ADMIN.
+ *
+ * Las rutas NO se listan a mano: se DESCUBREN mientras la app las registra.
+ * Si mañana alguien agrega una ruta al panel y olvida decidir quién puede
+ * usarla, la primera prueba falla y le obliga a declararlo en PERMISOS. Si
+ * además olvida ponerle el guardia, fallan las otras dos. Como un inventario
+ * de puertas hecho recorriendo el edificio, no leyendo un plano viejo.
+ */
+import type { HTTPMethods } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { construirApp } from './app';
+import { cerrarConexion, db } from './shared/db/cliente';
+import { idDePlato } from './shared/pruebas/datos-de-catalogo';
+import { comoUsuario } from './shared/pruebas/sesiones';
+import { enTransaccionDesechable } from './shared/pruebas/transaccion-desechable';
+
+/** Matriz de permisos (§4.2 de la especificación), ruta por ruta. */
+const PERMISOS: Record<string, 'SOLO_ADMIN' | 'ADMIN_Y_OPERADOR'> = {
+  'GET /api/v1/admin/catalogo': 'ADMIN_Y_OPERADOR',
+  'PATCH /api/v1/admin/platos/:id/disponibilidad': 'ADMIN_Y_OPERADOR',
+  'POST /api/v1/admin/categorias': 'SOLO_ADMIN',
+  'PUT /api/v1/admin/categorias/orden': 'SOLO_ADMIN',
+  'PUT /api/v1/admin/categorias/:id': 'SOLO_ADMIN',
+  'POST /api/v1/admin/platos': 'SOLO_ADMIN',
+  'PUT /api/v1/admin/platos/:id': 'SOLO_ADMIN',
+  'PUT /api/v1/admin/restaurante': 'SOLO_ADMIN',
+};
+
+let rutasDelPanel: { metodo: HTTPMethods; url: string }[] = [];
+
+beforeAll(async () => {
+  const descubiertas: typeof rutasDelPanel = [];
+  const app = await construirApp({
+    db,
+    alRegistrarRuta: ({ method, url }) => {
+      if (!url.startsWith('/api/v1/admin')) return;
+      for (const metodo of [method].flat()) {
+        // HEAD lo crea Fastify solo, como copia de cada GET
+        if (metodo !== 'HEAD') descubiertas.push({ metodo, url });
+      }
+    },
+  });
+  await app.close();
+  rutasDelPanel = descubiertas;
+});
+
+afterAll(async () => {
+  await cerrarConexion();
+});
+
+/** URL de ejemplo para una ruta con parámetros. */
+async function urlDeEjemplo(url: string, tx: typeof db) {
+  return url
+    .replace('/platos/:id', `/platos/${await idDePlato(tx, 'Bandeja paisa')}`)
+    .replace('/categorias/:id', '/categorias/1');
+}
+
+describe('Auditoría: rutas del panel', () => {
+  it('cada ruta del panel tiene su permiso declarado (y no sobran declaraciones)', () => {
+    const descubiertas = rutasDelPanel.map(({ metodo, url }) => `${metodo} ${url}`).sort();
+
+    expect(descubiertas.length).toBeGreaterThan(0);
+    expect(descubiertas).toEqual(Object.keys(PERMISOS).sort());
+  });
+
+  it('SIN sesión, todas responden 401 SIN_SESION (y no tocan nada)', async () => {
+    await enTransaccionDesechable(db, (tx) =>
+      comoUsuario(tx, null, async (pedir) => {
+        for (const { metodo, url } of rutasDelPanel) {
+          const respuesta = await pedir({
+            method: metodo,
+            url: await urlDeEjemplo(url, tx),
+            payload: {},
+          });
+
+          expect.soft(respuesta.statusCode, `${metodo} ${url}`).toBe(401);
+          expect.soft(respuesta.json(), `${metodo} ${url}`).toMatchObject({
+            error: { codigo: 'SIN_SESION' },
+          });
+        }
+      }),
+    );
+  });
+
+  it('como OPERADOR: 403 en las de ADMIN; pasa el guardia en las compartidas', async () => {
+    await enTransaccionDesechable(db, (tx) =>
+      comoUsuario(tx, 'OPERADOR', async (pedir) => {
+        for (const { metodo, url } of rutasDelPanel) {
+          // Cuerpo vacío: si el guardia deja pasar, la validación responde 400
+          // (o 200 en las lecturas) y nada cambia
+          const respuesta = await pedir({
+            method: metodo,
+            url: await urlDeEjemplo(url, tx),
+            payload: {},
+          });
+
+          const ruta = `${metodo} ${url}`;
+          if (PERMISOS[ruta] === 'SOLO_ADMIN') {
+            expect.soft(respuesta.statusCode, ruta).toBe(403);
+          } else {
+            expect.soft([200, 400], ruta).toContain(respuesta.statusCode);
+          }
+        }
+      }),
+    );
+  });
+
+  it('como ADMIN: el guardia deja pasar en todas', async () => {
+    await enTransaccionDesechable(db, (tx) =>
+      comoUsuario(tx, 'ADMIN', async (pedir) => {
+        for (const { metodo, url } of rutasDelPanel) {
+          const respuesta = await pedir({
+            method: metodo,
+            url: await urlDeEjemplo(url, tx),
+            payload: {},
+          });
+
+          expect.soft([200, 400], `${metodo} ${url}`).toContain(respuesta.statusCode);
+        }
+      }),
+    );
+  });
+});
+
+describe('Auditoría: respuestas privadas y tipo de contenido', () => {
+  it('panel y sesión responden Cache-Control: no-store (también los errores); la tienda no', async () => {
+    await enTransaccionDesechable(db, (tx) =>
+      comoUsuario(tx, 'ADMIN', async (pedir) => {
+        const privadas = [
+          await pedir({ method: 'GET', url: '/api/v1/admin/catalogo' }),
+          await pedir({ method: 'GET', url: '/api/v1/auth/sesion' }),
+          await pedir({ method: 'PUT', url: '/api/v1/admin/categorias/abc', payload: {} }), // 400
+        ];
+        const publica = await pedir({ method: 'GET', url: '/api/v1/catalogo' });
+
+        for (const respuesta of privadas) {
+          expect(respuesta.headers['cache-control']).toBe('no-store');
+        }
+        expect(publica.headers['cache-control']).toBeUndefined();
+      }),
+    );
+  });
+
+  it('text/plain (lo que puede enviar un formulario de otro sitio) → 415, en panel y tienda', async () => {
+    await enTransaccionDesechable(db, (tx) =>
+      comoUsuario(tx, 'ADMIN', async (pedir) => {
+        for (const url of ['/api/v1/admin/categorias', '/api/v1/pedidos', '/api/v1/auth/login']) {
+          const respuesta = await pedir({
+            method: 'POST',
+            url,
+            headers: { 'content-type': 'text/plain' },
+            payload: '{"nombre":"CSRF"}',
+          });
+
+          expect.soft(respuesta.statusCode, url).toBe(415);
+        }
+      }),
+    );
+  });
+});

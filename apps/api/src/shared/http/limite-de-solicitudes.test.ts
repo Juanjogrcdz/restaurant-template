@@ -127,8 +127,8 @@ describe('IP detrás de un proxy (TRUST_PROXY)', () => {
     expect(estados.at(-1)).toBe(429);
   });
 
-  it('confiando en el proxy, cada visitante real tiene su propio contador', async () => {
-    const conProxy = await construirApp({ db, confiarEnProxy: true });
+  it('confiando en NUESTRO proxy, cada visitante real tiene su propio contador', async () => {
+    const conProxy = await construirApp({ db, confiarEnProxy: 'uniquelocal' });
     try {
       for (let i = 0; i <= env.LIMITE_CREAR_PEDIDO_POR_MINUTO; i++) {
         await conProxy.inject(desde('198.51.100.1'));
@@ -139,6 +139,42 @@ describe('IP detrás de un proxy (TRUST_PROXY)', () => {
 
       expect(bloqueado.statusCode).toBe(429);
       expect(otroVisitante.statusCode).toBe(400);
+    } finally {
+      await conProxy.close();
+    }
+  });
+
+  it('inventar la PRIMERA IP de la cadena no salta el límite (auditoría Día 8)', async () => {
+    // El atacante envía "X-Forwarded-For: <inventada>" y nuestro proxy AGREGA
+    // al final la IP real desde la que le llegó la petición (198.51.100.77)
+    const conProxy = await construirApp({ db, confiarEnProxy: 'uniquelocal' });
+    try {
+      const estados: number[] = [];
+      for (let i = 0; i <= env.LIMITE_CREAR_PEDIDO_POR_MINUTO; i++) {
+        const respuesta = await conProxy.inject(desde(`203.0.113.${i}, 198.51.100.77`));
+        estados.push(respuesta.statusCode);
+      }
+
+      expect(estados.at(-1)).toBe(429);
+    } finally {
+      await conProxy.close();
+    }
+  });
+
+  it('quien le habla DIRECTO a la API (sin pasar por el proxy) no puede inventar su IP', async () => {
+    const conProxy = await construirApp({ db, confiarEnProxy: 'uniquelocal' });
+    try {
+      const estados: number[] = [];
+      for (let i = 0; i <= env.LIMITE_CREAR_PEDIDO_POR_MINUTO; i++) {
+        const respuesta = await conProxy.inject({
+          ...CREAR_PEDIDO,
+          remoteAddress: '203.0.113.200', // IP pública: no es nuestro proxy
+          headers: { 'x-forwarded-for': `198.51.100.${i}` },
+        });
+        estados.push(respuesta.statusCode);
+      }
+
+      expect(estados.at(-1)).toBe(429);
     } finally {
       await conProxy.close();
     }

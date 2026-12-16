@@ -29,6 +29,16 @@ export async function registrarModuloSeguridad(
     sign: { algorithm: 'HS256' },
   });
 
+  // Las respuestas del panel y de la sesión son PRIVADAS: que ningún navegador
+  // ni proxy intermedio las guarde (un computador compartido, el proxy de una
+  // empresa...). Se aplica por prefijo: también a las rutas que se agreguen
+  // en el futuro, incluidas sus respuestas de error.
+  app.addHook('onSend', async (request, reply) => {
+    if (/^\/api\/v1\/(admin|auth)\//.test(request.url)) {
+      void reply.header('Cache-Control', 'no-store');
+    }
+  });
+
   registrarIniciarSesion(app, { ...dependencias, restaurante: contratos.restaurante });
   registrarCerrarSesion(app);
   registrarConsultarSesion(app, { seguridad: contratos.seguridad });
