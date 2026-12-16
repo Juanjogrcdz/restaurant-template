@@ -2,6 +2,7 @@
 export * from './dinero/formatear-precio';
 export * from './dinero/unidades-minimas';
 export * from './schemas/catalogo';
+export * from './schemas/catalogo-admin';
 export * from './schemas/comunes';
 export * from './schemas/pedidos';
 export * from './schemas/restaurante';
