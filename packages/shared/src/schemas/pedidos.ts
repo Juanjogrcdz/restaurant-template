@@ -91,6 +91,33 @@ export const pedidoPublicoSchema = z.object({
   creadoEn: z.iso.datetime({ offset: true }),
 });
 
+/**
+ * CONTRATO HTTP de PATCH /api/v1/admin/pedidos/:id/estado (slice #10).
+ *
+ * `desde` es el estado que la persona VEÍA al tocar el botón. El cambio solo
+ * se aplica si el pedido sigue ahí: si otra persona lo cambió mientras tanto,
+ * la API responde 409 PEDIDO_DESACTUALIZADO en vez de actuar con información
+ * vieja (el problema de la "actualización perdida").
+ */
+export const cambioEstadoPedidoSchema = z
+  .object({
+    desde: z.enum(ESTADOS_PEDIDO, 'Estado de origen inválido'),
+    estado: z.enum(ESTADOS_PEDIDO, 'Estado de destino inválido'),
+  })
+  .strict()
+  .refine((c) => c.desde !== c.estado, {
+    error: 'El estado nuevo debe ser distinto del actual',
+    path: ['estado'],
+  });
+
+/** Respuesta del cambio de estado. */
+export const estadoPedidoCambiadoSchema = z.object({
+  id: z.uuid(),
+  codigoCorto: z.string(),
+  estado: z.enum(ESTADOS_PEDIDO),
+  actualizadoEn: z.iso.datetime({ offset: true }),
+});
+
 /** Lo que el navegador ENVÍA (antes de normalizar: puede traer espacios, "", etc.) */
 export type CrearPedidoEntrada = z.input<typeof crearPedidoSchema>;
 /** Lo que el servidor USA (ya validado y normalizado) */
@@ -98,3 +125,5 @@ export type CrearPedido = z.output<typeof crearPedidoSchema>;
 export type ItemPedido = z.output<typeof itemPedidoSchema>;
 export type PedidoCreado = z.infer<typeof pedidoCreadoSchema>;
 export type PedidoPublico = z.infer<typeof pedidoPublicoSchema>;
+export type CambioEstadoPedido = z.infer<typeof cambioEstadoPedidoSchema>;
+export type EstadoPedidoCambiado = z.infer<typeof estadoPedidoCambiadoSchema>;

@@ -9,12 +9,15 @@ import type { FastifyInstance } from 'fastify';
 import type { Dependencias } from '../../shared/dependencias';
 import type { CatalogoContract } from '../catalogo/contracts/catalogo-contract';
 import type { RestauranteContract } from '../restaurante/contracts/restaurante-contract';
+import type { SeguridadContract } from '../seguridad/contracts/seguridad-contract';
+import { registrarCambiarEstadoPedido } from './features/cambiar-estado-pedido/cambiar-estado-pedido';
 import { registrarConsultarEstadoPedido } from './features/consultar-estado-pedido/consultar-estado-pedido';
 import { registrarCrearPedido } from './features/crear-pedido/crear-pedido';
 
 export interface ContratosParaPedidos {
   restaurante: RestauranteContract;
   catalogo: CatalogoContract;
+  seguridad: SeguridadContract;
 }
 
 export function registrarModuloPedidos(
@@ -24,4 +27,5 @@ export function registrarModuloPedidos(
 ): void {
   registrarCrearPedido(app, { db, ...contratos });
   registrarConsultarEstadoPedido(app, { db });
+  registrarCambiarEstadoPedido(app, { db, seguridad: contratos.seguridad });
 }

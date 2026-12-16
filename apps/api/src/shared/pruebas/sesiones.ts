@@ -6,6 +6,7 @@
  * estas pruebas lo notan.
  */
 import type { RolAdmin } from '@restaurante/shared';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 import { construirApp } from '../../app';
 import { usuariosAdmin } from '../../db/schema/seguridad';
@@ -28,6 +29,14 @@ export async function crearUsuarioDePrueba(
     .insert(usuariosAdmin)
     .values({ email, rol, passwordHash: await hashearContrasena(contrasena) });
   return { email, contrasena };
+}
+
+/**
+ * Borra un usuario de prueba por email. Para las pruebas que usan conexiones
+ * REALES (concurrencia), fuera de una transacción desechable.
+ */
+export async function borrarUsuarioDePrueba(baseDeDatos: BaseDeDatos, email: string) {
+  await baseDeDatos.delete(usuariosAdmin).where(eq(usuariosAdmin.email, email));
 }
 
 /** Inicia sesión y devuelve la cookie lista para `app.inject({ cookies })`. */

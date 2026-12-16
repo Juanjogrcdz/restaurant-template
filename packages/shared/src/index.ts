@@ -1,6 +1,7 @@
 // Punto de entrada público del paquete: todo lo que no se exporte aquí es privado.
 export * from './dinero/formatear-precio';
 export * from './dinero/unidades-minimas';
+export * from './pedidos/maquina-de-estados';
 export * from './schemas/catalogo';
 export * from './schemas/catalogo-admin';
 export * from './schemas/comunes';
