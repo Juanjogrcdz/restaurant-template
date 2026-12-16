@@ -12,6 +12,7 @@ import type { SeguridadContract } from './contracts/seguridad-contract';
 import { registrarCerrarSesion } from './features/cerrar-sesion/cerrar-sesion';
 import { registrarCerrarSesionEnTodos } from './features/cerrar-sesion-en-todos/cerrar-sesion-en-todos';
 import { registrarConsultarSesion } from './features/consultar-sesion/consultar-sesion';
+import { registrarGestionarUsuarios } from './features/gestionar-usuarios/gestionar-usuarios';
 import { registrarIniciarSesion } from './features/iniciar-sesion/iniciar-sesion';
 import { NOMBRE_COOKIE_SESION } from './sesion';
 
@@ -44,4 +45,5 @@ export async function registrarModuloSeguridad(
   registrarCerrarSesion(app);
   registrarCerrarSesionEnTodos(app, { db: dependencias.db, seguridad: contratos.seguridad });
   registrarConsultarSesion(app, { seguridad: contratos.seguridad });
+  registrarGestionarUsuarios(app, { db: dependencias.db, seguridad: contratos.seguridad });
 }

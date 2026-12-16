@@ -26,6 +26,10 @@ const PERMISOS: Record<string, 'SOLO_ADMIN' | 'ADMIN_Y_OPERADOR'> = {
   'POST /api/v1/admin/platos': 'SOLO_ADMIN',
   'PUT /api/v1/admin/platos/:id': 'SOLO_ADMIN',
   'PUT /api/v1/admin/restaurante': 'SOLO_ADMIN',
+  'GET /api/v1/admin/usuarios': 'SOLO_ADMIN',
+  'POST /api/v1/admin/usuarios': 'SOLO_ADMIN',
+  'PATCH /api/v1/admin/usuarios/:id': 'SOLO_ADMIN',
+  'PUT /api/v1/admin/usuarios/:id/contrasena': 'SOLO_ADMIN',
 };
 
 let rutasDelPanel: { metodo: HTTPMethods; url: string }[] = [];
@@ -54,7 +58,8 @@ afterAll(async () => {
 async function urlDeEjemplo(url: string, tx: typeof db) {
   return url
     .replace('/platos/:id', `/platos/${await idDePlato(tx, 'Bandeja paisa')}`)
-    .replace('/categorias/:id', '/categorias/1');
+    .replace('/categorias/:id', '/categorias/1')
+    .replace('/usuarios/:id', '/usuarios/00000000-0000-4000-8000-000000000000');
 }
 
 describe('Auditoría: rutas del panel', () => {

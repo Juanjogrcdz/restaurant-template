@@ -10,7 +10,7 @@
 | V1.0 | Especificación inicial. |
 | V1.4 | JSON de la API en camelCase (`abiertoAhora`); la base de datos sigue en snake_case (ADR-13). |
 | V1.5 | Formato regional del restaurante (`formato_regional`, BCP 47): los precios se muestran como en el país donde se cobra, no según el navegador del visitante (ADR-14). |
-| V1.6 | Revocación de sesiones: `usuarios_admin.activo` y `version_sesion`; "Cerrar sesión" cierra solo el dispositivo y `POST /api/v1/auth/logout/todos` cierra todos; el rol se lee de la base de datos en cada petición (ADR-18). |
+| V1.6 | Revocación de sesiones: `usuarios_admin.activo` y `version_sesion`; "Cerrar sesión" cierra solo el dispositivo y `POST /api/v1/auth/logout/todos` cierra todos; el rol se lee de la base de datos en cada petición (ADR-18). Nuevo slice #12 gestionar-usuarios (ADR-19). |
 | V1.3 | TypeScript 6 por compatibilidad con ESLint · fronteras entre módulos verificadas por ESLint · Prettier (ADR-11 y ADR-12). |
 | V1.2 | Fechas `TIMESTAMPTZ`, email único sin distinguir mayúsculas y restricciones `CHECK` (ADR-09 y ADR-10). |
 | V1.1 | Zona horaria configurable y horarios que cruzan medianoche · código corto alfanumérico no adivinable · sin FK entre módulos · dinero en unidades mínimas enteras · bloqueo de pedidos con el local cerrado · estado `ENTREGADO` · matriz de permisos por rol · etiquetas gestionadas solo por seed · rate limiting · tests de integración · CI · caché de tema · pnpm. Ver §8. |
@@ -193,6 +193,7 @@ restaurant-template/
 | Crear/editar platos (#5) | ✅ | ❌ |
 | Gestionar categorías (#4) | ✅ | ❌ |
 | Actualizar perfil, horarios, colores, WhatsApp (#2) | ✅ | ❌ |
+| Gestionar usuarios del panel (#12, V1.6) | ✅ | ❌ |
 
 ### 4.3 Módulo `catalogo`
 
@@ -270,6 +271,7 @@ Cada slice es autocontenido, con validación Zod, errores tipados, prueba unitar
 | 9 | pedidos | listar-pedidos-operacion | ADMIN, OPERADOR `GET /api/v1/admin/pedidos` | Pedidos recientes con filtro por estado y búsqueda por código o nombre (datos completos). |
 | 10 | pedidos | cambiar-estado-pedido | ADMIN, OPERADOR `PATCH /api/v1/admin/pedidos/:id/estado` | Aplica solo las transiciones de la máquina de estados (§4.4). Transición inválida → `409 TRANSICION_INVALIDA`. |
 | 11 | seguridad | iniciar-sesion-admin | Público `POST /api/v1/auth/login` | Verifica credenciales (bcrypt/argon2) y emite JWT o cookie HTTP-Only con el rol. Rate limit estricto contra fuerza bruta. Mensaje de error genérico (no revela si el email existe). Cuenta desactivada → `403 CUENTA_DESACTIVADA`, solo con la contraseña correcta *(V1.6)*. Complementos: `POST /api/v1/auth/logout` (cierra este dispositivo), `POST /api/v1/auth/logout/todos` (con sesión; cierra todos, ADR-18) y `GET /api/v1/auth/sesion`. |
+| 12 | seguridad | gestionar-usuarios *(V1.6)* | ADMIN `GET/POST /api/v1/admin/usuarios`, `PATCH /api/v1/admin/usuarios/:id`, `PUT /api/v1/admin/usuarios/:id/contrasena` | Lista (sin hashes), crea (email único sin distinguir mayúsculas → `409 EMAIL_EN_USO`; contraseña ≥ 12 caracteres, sin reglas de composición), cambia rol y activa/desactiva, y restablece contraseñas. Desactivar y restablecer suben `version_sesion`. Nadie se modifica a sí mismo (`409 NO_PUEDES_MODIFICARTE`). No se borran usuarios: se desactivan (ADR-19). |
 
 ### 5.1 Política de rate limiting (V1.1)
 | Ruta | Límite inicial (por IP) |
@@ -333,6 +335,7 @@ No se avanza de fase sin confirmación explícita del arquitecto.
 | 16 | La sesión vence en el próximo corte (12 a. m. o 12 p. m.) en la hora del restaurante | Decisión del Arquitecto: los pases se renuevan en horarios fijos y predecibles, como un cambio de turno. Si el corte está a menos de 2 h, se salta al siguiente (nadie recibe un pase que vence en minutos). | Una sesión dura entre 2 y 14 horas; en turnos nocturnos que cruzan la medianoche puede pedirse un nuevo inicio de sesión a las 12 a. m. |
 | 17 | `TRUST_PROXY` = **direcciones** de nuestros proxies (`uniquelocal`, IP o CIDR), nunca `true` ni un número | Auditoría del Día 8: con `true` se confiaba en toda la cadena `X-Forwarded-For`, y escribiendo una IP inventada en cada intento se saltaban los límites de solicitudes, incluido el de inicio de sesión. Fastify 5 ignora (cierra) la confianza por número de saltos. Con las direcciones del proxy, la IP del visitante es la que agregó nuestro proxy, que nadie puede falsificar. | Cada despliegue debe conocer la red de su proxy (Docker: `uniquelocal`; hosting: se define el Día 11). La API valida el valor al arrancar y se niega a iniciar con `true` o un número. |
 | 18 | Revocación de sesiones: el guardia revisa en la base de datos que la cuenta siga **activa** y que el pase sea de la **versión** vigente (`version_sesion`); el rol también se toma de ahí | Auditoría del Día 8: una copia de la cookie seguía sirviendo tras cerrar sesión, y un empleado despedido conservaba su pase hasta el corte. Se usa un **contador** y no una fecha de "cerrado desde": la hora de emisión del JWT (`iat`) tiene precisión de segundos y dependería del reloj; el contador no. Separación de conceptos (decisión del Arquitecto, opción B): `activo` lo cambia solo un ADMIN, la versión la sube el propio usuario ("Cerrar sesión en todos los dispositivos"), y "Cerrar sesión" afecta solo al dispositivo (computador compartido del restaurante). | Una consulta (por clave primaria) a la base de datos en cada petición del panel: el JWT ya no es puramente autocontenido. Los pases emitidos antes de V1.6 (sin versión) dejan de valer: hay que volver a iniciar sesión una vez. Un modo mantenimiento y un "super administrador" quedan para V2. |
+| 19 | Gestión de usuarios (#12): nadie se modifica a sí mismo; desactivar y restablecer la contraseña invalidan los pases; los cambios bloquean las filas (`FOR UPDATE`, en orden de id) y vuelven a verificar a quien actúa | Si desactivar solo cambiara `activo`, al reactivar a alguien revivirían sus pases viejos (incluida una copia robada). Prohibir la auto-modificación garantiza que siempre quede un ADMIN activo. Sin el bloqueo, dos ADMIN que se quitan el rol al mismo tiempo pasarían ambos la verificación y quedarían cero administradores (condición de carrera, probada de forma determinista). Contraseñas: longitud mínima de 12 y sin reglas de composición (NIST SP 800-63B, OWASP ASVS). | Para cambiar la propia contraseña hace falta otro flujo que pida la actual (pendiente). El ADMIN conoce la contraseña inicial del empleado y se la entrega en persona. Sin borrado: la lista conserva a los desactivados. |
 
 ---
 
