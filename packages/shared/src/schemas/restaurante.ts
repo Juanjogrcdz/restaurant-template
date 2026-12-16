@@ -59,3 +59,103 @@ export const perfilRestauranteSchema = z.object({
 
 export type Turno = z.infer<typeof turnoSchema>;
 export type PerfilRestaurante = z.infer<typeof perfilRestauranteSchema>;
+
+// ─── Edición del perfil en el panel (slice #2) ──────────────────────────────
+
+const sinCaracteresDeControl = /^[^\p{Cc}\p{Cf}]*$/u;
+
+function textoSchema(maximo: number) {
+  return z
+    .string()
+    .trim()
+    .min(1, 'Este campo es obligatorio')
+    .max(maximo, `Máximo ${maximo} caracteres`)
+    .regex(sinCaracteresDeControl, 'Tiene caracteres no permitidos');
+}
+
+/** Ausente, "" o solo espacios equivalen a "sin valor" (null). */
+function opcional<T extends z.ZodType>(schema: T) {
+  return z.preprocess(
+    (valor) =>
+      valor === undefined || (typeof valor === 'string' && valor.trim() === '') ? null : valor,
+    schema.nullable(),
+  );
+}
+
+/**
+ * WhatsApp en formato internacional SIN "+" (lo que pide wa.me). Se perdonan
+ * los adornos con que la gente suele escribirlo: "+57 300-123 4567" → "573001234567".
+ */
+export const telefonoWhatsappSchema = z
+  .string()
+  .transform((valor) => valor.replace(/[\s+\-().]/g, ''))
+  .pipe(
+    z
+      .string()
+      .regex(/^\d{8,15}$/, 'Escribe el número con indicativo del país (ej. 57 300 123 4567)'),
+  );
+
+/**
+ * Zona horaria IANA (America/Bogota). Se guarda el nombre CANÓNICO que da
+ * Intl ("america/bogota" → "America/Bogota", "US/Eastern" → "America/New_York").
+ * No se aceptan desfases fijos como "+05:00": no siguen los cambios de horario
+ * de verano, y el cálculo de abierto/cerrado quedaría mal medio año.
+ */
+export const zonaHorariaSchema = z
+  .string()
+  .trim()
+  .max(50)
+  .regex(/^[A-Za-z][A-Za-z0-9_+\-/]*$/, 'Usa una zona IANA (ejemplo: America/Bogota)')
+  .transform((zona, contexto) => {
+    try {
+      return new Intl.DateTimeFormat('en-US', { timeZone: zona }).resolvedOptions().timeZone;
+    } catch {
+      contexto.addIssue({ code: 'custom', message: 'Zona horaria desconocida' });
+      return z.NEVER;
+    }
+  });
+
+/** Código ISO 4217 que el motor de JavaScript sabe formatear (COP, USD, EUR...). */
+export const monedaSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine(
+    (codigo) => /^[A-Z]{3}$/.test(codigo) && Intl.supportedValuesOf('currency').includes(codigo),
+    'Moneda desconocida (ejemplo: COP)',
+  );
+
+/**
+ * Los 7 días, cada uno exactamente una vez. Si la hora de cierre es menor o
+ * IGUAL a la de apertura, el turno cruza la medianoche (igual = 24 horas).
+ */
+export const horariosEntradaSchema = z
+  .array(turnoSchema)
+  .length(7, 'Deben venir los 7 días de la semana')
+  .refine(
+    (turnos) => new Set(turnos.map((turno) => turno.diaSemana)).size === 7,
+    'Cada día de la semana debe aparecer una sola vez',
+  )
+  .transform((turnos) => turnos.toSorted((a, b) => a.diaSemana - b.diaSemana));
+
+/** CONTRATO HTTP del cuerpo de PUT /api/v1/admin/restaurante (reemplazo completo). */
+export const perfilEntradaSchema = z.object({
+  nombreComercial: textoSchema(120),
+  eslogan: opcional(textoSchema(255)),
+  telefonoWhatsapp: telefonoWhatsappSchema,
+  direccionTexto: textoSchema(255),
+  urlGoogleMaps: opcional(
+    z
+      .url({ protocol: /^https$/, hostname: z.regexes.domain, error: 'Usa un enlace https válido' })
+      .max(2000),
+  ),
+  colorPrimarioHex: colorHexSchema.transform((color) => color.toUpperCase()),
+  colorAcentoHex: colorHexSchema.transform((color) => color.toUpperCase()),
+  monedaCodigo: monedaSchema,
+  zonaHoraria: zonaHorariaSchema,
+  formatoRegional: formatoRegionalSchema,
+  horarios: horariosEntradaSchema,
+});
+
+export type PerfilEntrada = z.input<typeof perfilEntradaSchema>;
+export type PerfilValidado = z.output<typeof perfilEntradaSchema>;
