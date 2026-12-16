@@ -58,8 +58,9 @@ export async function comoUsuario(
   baseDeDatos: BaseDeDatos,
   rol: RolAdmin | null,
   prueba: (pedir: Pedir) => Promise<void>,
+  reloj?: () => Date,
 ): Promise<void> {
-  const app = await construirApp({ db: baseDeDatos });
+  const app = await construirApp({ db: baseDeDatos, ...(reloj && { reloj }) });
   try {
     const cookies = rol
       ? await iniciarSesion(app, await crearUsuarioDePrueba(baseDeDatos, rol))

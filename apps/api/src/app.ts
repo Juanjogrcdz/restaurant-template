@@ -102,7 +102,7 @@ export async function construirApp({
   // Módulos de negocio. Seguridad va primero: registra cookies y JWT, que
   // usan los guardias de las rutas administrativas de los demás.
   await registrarModuloSeguridad(app, dependencias, contratos);
-  registrarModuloRestaurante(app, dependencias);
+  registrarModuloRestaurante(app, dependencias, contratos);
   registrarModuloCatalogo(app, dependencias, contratos);
   registrarModuloPedidos(app, dependencias, contratos);
 
