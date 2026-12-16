@@ -44,7 +44,7 @@ async function leerJson(respuesta: Response): Promise<unknown> {
 export interface OpcionesPeticion {
   signal?: AbortSignal;
   /** Por defecto GET. Con `cuerpo` se envía como JSON. */
-  metodo?: 'GET' | 'POST';
+  metodo?: 'GET' | 'POST' | 'PUT' | 'PATCH';
   cuerpo?: unknown;
 }
 
