@@ -103,7 +103,7 @@ export async function construirApp({
   // usan los guardias de las rutas administrativas de los demás.
   await registrarModuloSeguridad(app, dependencias, contratos);
   registrarModuloRestaurante(app, dependencias);
-  registrarModuloCatalogo(app, dependencias);
+  registrarModuloCatalogo(app, dependencias, contratos);
   registrarModuloPedidos(app, dependencias, contratos);
 
   return app;

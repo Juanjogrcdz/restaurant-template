@@ -6,7 +6,8 @@
  * estas pruebas lo notan.
  */
 import type { RolAdmin } from '@restaurante/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
+import { construirApp } from '../../app';
 import { usuariosAdmin } from '../../db/schema/seguridad';
 import { hashearContrasena } from '../../modules/seguridad/domain/contrasenas';
 import type { BaseDeDatos } from '../db/cliente';
@@ -44,4 +45,27 @@ export async function iniciarSesion(
     throw new Error(`No se pudo iniciar sesión (${respuesta.statusCode}): ${respuesta.body}`);
   }
   return { sesion: cookie.value };
+}
+
+export type Pedir = (opciones: InjectOptions) => Promise<LightMyRequestResponse>;
+
+/**
+ * Corre `prueba` con una app real y una función `pedir` que ya lleva la cookie
+ * de un usuario del rol indicado (o ninguna, con `null`). Cierra la app al
+ * final. Pensado para usarse dentro de enTransaccionDesechable.
+ */
+export async function comoUsuario(
+  baseDeDatos: BaseDeDatos,
+  rol: RolAdmin | null,
+  prueba: (pedir: Pedir) => Promise<void>,
+): Promise<void> {
+  const app = await construirApp({ db: baseDeDatos });
+  try {
+    const cookies = rol
+      ? await iniciarSesion(app, await crearUsuarioDePrueba(baseDeDatos, rol))
+      : {};
+    await prueba((opciones) => app.inject({ ...opciones, cookies }));
+  } finally {
+    await app.close();
+  }
 }
