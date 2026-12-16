@@ -31,6 +31,7 @@ const PERMISOS: Record<string, 'SOLO_ADMIN' | 'ADMIN_Y_OPERADOR'> = {
   'PATCH /api/v1/admin/usuarios/:id': 'SOLO_ADMIN',
   'PUT /api/v1/admin/usuarios/:id/contrasena': 'SOLO_ADMIN',
   'PATCH /api/v1/admin/pedidos/:id/estado': 'ADMIN_Y_OPERADOR',
+  'GET /api/v1/admin/pedidos': 'ADMIN_Y_OPERADOR',
 };
 
 let rutasDelPanel: { metodo: HTTPMethods; url: string }[] = [];

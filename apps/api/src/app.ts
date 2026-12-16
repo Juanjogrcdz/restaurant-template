@@ -12,6 +12,7 @@ import { env } from './shared/config/env';
 import type { Dependencias } from './shared/dependencias';
 import { ErrorDeAplicacion, registrarManejoDeErrores } from './shared/http/errores';
 import { registrarRutaSalud } from './shared/http/ruta-salud';
+import { serializarSolicitud } from './shared/http/serializar-solicitud';
 import { serializarError } from './shared/http/serializar-error';
 
 interface OpcionesApp {
@@ -28,6 +29,8 @@ interface OpcionesApp {
    * de la consola) para poder revisar QUÉ se registra.
    */
   destinoDeLogs?: { write: (linea: string) => void };
+  /** Con destinoDeLogs: desde qué nivel se escribe (por defecto, solo errores). */
+  nivelDeLogs?: 'error' | 'info';
   /**
    * Opcional, para auditorías: se llama con CADA ruta que se registra. Permite
    * a una prueba descubrir todas las rutas (incluidas las que se agreguen en
@@ -50,6 +53,7 @@ export async function construirApp({
   reloj = () => new Date(),
   confiarEnProxy = env.TRUST_PROXY,
   destinoDeLogs,
+  nivelDeLogs = 'error',
   alRegistrarRuta,
 }: OpcionesApp): Promise<FastifyInstance> {
   const dependencias: Dependencias = { db, reloj };
@@ -59,9 +63,10 @@ export async function construirApp({
     trustProxy: confiarEnProxy,
     logger: {
       // Los errores se registran SIN datos personales (ver serializar-error.ts)
-      serializers: { err: serializarError },
+      // ...y las peticiones, sin la query de la URL (ver serializar-solicitud.ts)
+      serializers: { err: serializarError, req: serializarSolicitud },
       ...(destinoDeLogs
-        ? { level: 'error', stream: destinoDeLogs }
+        ? { level: nivelDeLogs, stream: destinoDeLogs }
         : {
             level: env.LOG_LEVEL,
             // En desarrollo, logs legibles y con colores; en producción, JSON

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { codigoCortoSchema, crearPedidoSchema, type CrearPedidoEntrada } from './pedidos';
+import {
+  codigoCortoSchema,
+  crearPedidoSchema,
+  type CrearPedidoEntrada,
+  filtrosPedidosOperacionSchema,
+} from './pedidos';
 
 const PLATO = '0b6f1c2e-7a1d-4c55-9a3e-2f1d8e9c4b10';
 
@@ -113,5 +118,35 @@ describe('crearPedidoSchema', () => {
     const items = Array.from({ length: 31 }, () => ({ platoId: PLATO, cantidad: 1 }));
 
     expect(erroresDe({ ...pedidoValido, items })).toHaveProperty(['items']);
+  });
+});
+
+describe('filtrosPedidosOperacionSchema (GET /admin/pedidos)', () => {
+  it('sin parámetros: todos los estados, 30 por página', () => {
+    expect(filtrosPedidosOperacionSchema.parse({})).toEqual({ estado: [], limite: 30 });
+  });
+
+  it('estados separados por coma o repetidos, sin duplicados ni espacios', () => {
+    expect(
+      filtrosPedidosOperacionSchema.parse({ estado: ['EN_PROCESO, PAGADO', 'EN_PROCESO'] }).estado,
+    ).toEqual(['EN_PROCESO', 'PAGADO']);
+  });
+
+  it('una búsqueda vacía o de espacios es "sin búsqueda"', () => {
+    expect(filtrosPedidosOperacionSchema.parse({ q: '   ' }).q).toBeUndefined();
+  });
+
+  it('el límite llega como texto en la URL y se convierte a número', () => {
+    expect(filtrosPedidosOperacionSchema.parse({ limite: '5' }).limite).toBe(5);
+  });
+
+  it.each([
+    ['estado inventado', { estado: 'REGALADO' }],
+    ['límite 0', { limite: '0' }],
+    ['límite 101', { limite: '101' }],
+    ['búsqueda de 101 caracteres', { q: 'x'.repeat(101) }],
+    ['parámetro desconocido', { orden: 'asc' }],
+  ])('rechaza: %s', (_caso, entrada) => {
+    expect(filtrosPedidosOperacionSchema.safeParse(entrada).success).toBe(false);
   });
 });

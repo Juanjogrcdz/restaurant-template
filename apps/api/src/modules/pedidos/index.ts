@@ -13,6 +13,7 @@ import type { SeguridadContract } from '../seguridad/contracts/seguridad-contrac
 import { registrarCambiarEstadoPedido } from './features/cambiar-estado-pedido/cambiar-estado-pedido';
 import { registrarConsultarEstadoPedido } from './features/consultar-estado-pedido/consultar-estado-pedido';
 import { registrarCrearPedido } from './features/crear-pedido/crear-pedido';
+import { registrarListarPedidosOperacion } from './features/listar-pedidos-operacion/listar-pedidos-operacion';
 
 export interface ContratosParaPedidos {
   restaurante: RestauranteContract;
@@ -28,4 +29,5 @@ export function registrarModuloPedidos(
   registrarCrearPedido(app, { db, ...contratos });
   registrarConsultarEstadoPedido(app, { db });
   registrarCambiarEstadoPedido(app, { db, seguridad: contratos.seguridad });
+  registrarListarPedidosOperacion(app, { db, seguridad: contratos.seguridad });
 }

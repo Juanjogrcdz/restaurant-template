@@ -118,6 +118,67 @@ export const estadoPedidoCambiadoSchema = z.object({
   actualizadoEn: z.iso.datetime({ offset: true }),
 });
 
+/**
+ * CONTRATO HTTP de GET /api/v1/admin/pedidos (slice #9): parámetros de la URL.
+ *   ?estado=PENDIENTE_PAGO,EN_PROCESO   (uno o varios; también estado=A&estado=B)
+ *   &q=maria                            (código o nombre; sin importar tildes)
+ *   &limite=30&cursor=...               (paginación: "dame los anteriores a este")
+ */
+export const filtrosPedidosOperacionSchema = z
+  .object({
+    estado: z
+      .preprocess(
+        (valor) =>
+          [valor]
+            .flat()
+            .filter((v): v is string => typeof v === 'string')
+            .flatMap((v) => v.split(','))
+            .map((v) => v.trim())
+            .filter(Boolean),
+        z.array(z.enum(ESTADOS_PEDIDO, 'Estado inválido')),
+      )
+      .transform((estados) => [...new Set(estados)]),
+    q: z
+      .string()
+      .trim()
+      .max(100, 'Búsqueda demasiado larga')
+      .optional()
+      .transform((q) => q || undefined),
+    limite: z.coerce.number().int().min(1).max(100).default(30),
+    cursor: z.string().max(200).optional(),
+  })
+  .strict();
+
+/** Un pedido tal como lo ve el PERSONAL: con todos los datos para atenderlo. */
+export const pedidoOperacionSchema = z.object({
+  id: z.uuid(),
+  codigoCorto: z.string(),
+  estado: z.enum(ESTADOS_PEDIDO),
+  nombreCliente: z.string(),
+  telefonoContacto: z.string(),
+  tipoEntrega: z.enum(TIPOS_ENTREGA),
+  direccionEntrega: z.string().nullable(),
+  notasGenerales: z.string().nullable(),
+  items: z.array(
+    z.object({
+      nombre: z.string(),
+      cantidad: z.number().int(),
+      precioUnitario: dineroSchema,
+      subtotal: dineroSchema,
+      notas: z.string().nullable(),
+    }),
+  ),
+  total: dineroSchema,
+  creadoEn: z.iso.datetime({ offset: true }),
+  actualizadoEn: z.iso.datetime({ offset: true }),
+});
+
+export const listaPedidosOperacionSchema = z.object({
+  pedidos: z.array(pedidoOperacionSchema),
+  /** Para pedir la página siguiente (más antiguos). null = no hay más. */
+  siguienteCursor: z.string().nullable(),
+});
+
 /** Lo que el navegador ENVÍA (antes de normalizar: puede traer espacios, "", etc.) */
 export type CrearPedidoEntrada = z.input<typeof crearPedidoSchema>;
 /** Lo que el servidor USA (ya validado y normalizado) */
@@ -127,3 +188,7 @@ export type PedidoCreado = z.infer<typeof pedidoCreadoSchema>;
 export type PedidoPublico = z.infer<typeof pedidoPublicoSchema>;
 export type CambioEstadoPedido = z.infer<typeof cambioEstadoPedidoSchema>;
 export type EstadoPedidoCambiado = z.infer<typeof estadoPedidoCambiadoSchema>;
+export type FiltrosPedidosOperacionEntrada = z.input<typeof filtrosPedidosOperacionSchema>;
+export type FiltrosPedidosOperacion = z.output<typeof filtrosPedidosOperacionSchema>;
+export type PedidoOperacion = z.infer<typeof pedidoOperacionSchema>;
+export type ListaPedidosOperacion = z.infer<typeof listaPedidosOperacionSchema>;
