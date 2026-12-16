@@ -31,6 +31,8 @@ export interface CargaDeSesion {
   rol: RolAdmin;
   /** Segundos desde 1970 (formato estándar de JWT). */
   exp: number;
+  /** Versión de sesión del usuario cuando se emitió el pase (ver usuarios_admin). */
+  ver: number;
 }
 
 declare module '@fastify/jwt' {

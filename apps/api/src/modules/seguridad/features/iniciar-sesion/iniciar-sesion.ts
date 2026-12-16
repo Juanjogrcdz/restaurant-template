@@ -10,6 +10,9 @@
  *      una contraseña contra un hash de mentira. Sin esto, la respuesta rápida
  *      ("ni siquiera revisó la contraseña") delataría que el email no existe.
  *   3. Límite de intentos por IP (5 cada 15 min, §5.1).
+ *
+ * Una cuenta desactivada recibe 403 CUENTA_DESACTIVADA, pero SOLO si la
+ * contraseña es correcta: a un desconocido no se le revela nada.
  */
 import { inicioSesionSchema, type Sesion } from '@restaurante/shared';
 import { sql } from 'drizzle-orm';
@@ -58,6 +61,13 @@ export function registrarIniciarSesion(
         contrasena,
       );
       if (!usuario || !contrasenaCorrecta) throw credencialesInvalidas();
+      if (!usuario.activo) {
+        throw new ErrorDeAplicacion(
+          403,
+          'CUENTA_DESACTIVADA',
+          'Tu cuenta está desactivada. Habla con el administrador del restaurante.',
+        );
+      }
 
       const ahora = reloj();
       const venceEn = calcularVencimientoSesion(ahora, await restaurante.obtenerZonaHoraria());
@@ -67,6 +77,7 @@ export function registrarIniciarSesion(
           email: usuario.email,
           rol: usuario.rol,
           exp: Math.floor(venceEn.getTime() / 1000),
+          ver: usuario.versionSesion,
         },
         { clockTimestamp: ahora.getTime() },
       );

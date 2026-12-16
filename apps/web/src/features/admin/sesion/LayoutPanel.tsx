@@ -1,12 +1,22 @@
 /**
  * Marco común de las pantallas del panel: encabezado con navegación, quién
- * está conectado, cuándo vence su sesión y el botón para salir.
+ * está conectado, cuándo vence su sesión y los botones para salir:
+ *   - "Cerrar sesión": solo este dispositivo (el computador del restaurante
+ *     lo comparten varias personas).
+ *   - "Cerrar en todos los dispositivos": invalida todos los pases, incluida
+ *     una copia que alguien se haya llevado.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { consultaPerfilRestaurante } from '../../../shared/api/consultas';
-import { CLAVE_SESION, cerrarSesion, consultaSesion } from '../../../shared/api/sesion';
+import {
+  CLAVE_SESION,
+  cerrarSesion,
+  cerrarSesionEnTodos,
+  consultaSesion,
+  esSesionPerdida,
+} from '../../../shared/api/sesion';
 import { describirVencimiento, msHastaVencer } from './vencimiento';
 
 const claseEnlace = ({ isActive }: { isActive: boolean }) =>
@@ -33,15 +43,28 @@ export function LayoutPanel() {
     return () => clearTimeout(temporizador);
   }, [venceEn, consultas]);
 
+  const olvidarSesionYSalir = () => {
+    consultas.removeQueries({ queryKey: ['admin'] });
+    consultas.setQueryData(CLAVE_SESION, null);
+    void navegar('/admin/ingresar', { replace: true });
+  };
+
   const salida = useMutation({
     mutationFn: cerrarSesion,
     // Aunque la API no responda, en ESTE navegador se olvida todo
-    onSettled: () => {
-      consultas.removeQueries({ queryKey: ['admin'] });
-      consultas.setQueryData(CLAVE_SESION, null);
-      void navegar('/admin/ingresar', { replace: true });
+    onSettled: olvidarSesionYSalir,
+  });
+
+  const salidaEnTodos = useMutation({
+    mutationFn: cerrarSesionEnTodos,
+    onSuccess: olvidarSesionYSalir,
+    // Si la API no confirmó, los otros dispositivos SIGUEN abiertos: no se
+    // finge éxito. Solo si el pase ya no valía (SIN_SESION) no hay nada que cerrar.
+    onError: (error) => {
+      if (esSesionPerdida(error)) olvidarSesionYSalir();
     },
   });
+  const saliendo = salida.isPending || salidaEnTodos.isPending;
 
   if (!sesion) return null; // RutaProtegida ya lo garantiza
 
@@ -74,10 +97,25 @@ export function LayoutPanel() {
             <button
               type="button"
               onClick={() => salida.mutate()}
-              disabled={salida.isPending}
+              disabled={saliendo}
               className="rounded-md border border-stone-300 px-3 py-1.5 hover:bg-stone-100 disabled:opacity-60"
             >
               Cerrar sesión
+            </button>
+          </div>
+          <div className="flex w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs">
+            {salidaEnTodos.isError && !esSesionPerdida(salidaEnTodos.error) && (
+              <p role="alert" className="text-red-700">
+                No se pudo cerrar en los demás dispositivos. Intenta de nuevo.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => salidaEnTodos.mutate()}
+              disabled={saliendo}
+              className="text-stone-600 underline underline-offset-2 hover:text-stone-900 disabled:opacity-60"
+            >
+              Cerrar sesión en todos los dispositivos
             </button>
           </div>
         </div>

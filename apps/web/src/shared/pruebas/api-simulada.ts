@@ -234,7 +234,9 @@ export function simularApi(opciones: OpcionesApi = {}) {
     if (url.pathname === '/api/v1/admin/catalogo') {
       return responder({ estado: 200, cuerpo: catalogoAdminDePrueba });
     }
-    if (url.pathname === '/api/v1/auth/logout') return responder({ estado: 204, cuerpo: null });
+    if (url.pathname === '/api/v1/auth/logout' || url.pathname === '/api/v1/auth/logout/todos') {
+      return responder({ estado: 204, cuerpo: null });
+    }
     if (url.pathname === '/api/v1/restaurante') {
       return responder(actuales.perfil ?? { estado: 200, cuerpo: perfilDePrueba });
     }

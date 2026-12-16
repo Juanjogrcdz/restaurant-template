@@ -67,6 +67,20 @@ describe('Ingreso al panel', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveValue('');
   });
 
+  it('cuenta desactivada: muestra el mensaje de la API', async () => {
+    const mensaje = 'Tu cuenta está desactivada. Habla con el administrador del restaurante.';
+    simularApi({
+      rutas: {
+        [LOGIN]: { estado: 403, cuerpo: { error: { codigo: 'CUENTA_DESACTIVADA', mensaje } } },
+      },
+    });
+    renderizarConProveedores(<App />, { ruta: '/admin/ingresar' });
+
+    await ingresar('mesero@fonda.test', 'correcta-123');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensaje);
+  });
+
   it('demasiados intentos: muestra cuánto esperar (mensaje de la API)', async () => {
     simularApi({
       rutas: {
@@ -154,6 +168,62 @@ describe('Panel con sesión', () => {
     expect(api.cambiosEnviados()).toEqual([
       { metodo: 'POST', ruta: '/api/v1/auth/logout', cuerpo: undefined },
     ]);
+  });
+
+  it('cerrar en todos los dispositivos avisa a la API (ruta /todos) y vuelve al ingreso', async () => {
+    const api = simularApi({ sesion: { estado: 200, cuerpo: sesionAdminDePrueba } });
+    renderizarConProveedores(<App />, { ruta: '/admin/catalogo' });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cerrar sesión en todos los dispositivos' }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Panel del restaurante' }),
+    ).toBeInTheDocument();
+    expect(api.cambiosEnviados()).toEqual([
+      { metodo: 'POST', ruta: '/api/v1/auth/logout/todos', cuerpo: undefined },
+    ]);
+  });
+
+  it('si cerrar en todos FALLA, no finge éxito: avisa y sigue en el panel', async () => {
+    simularApi({
+      sesion: { estado: 200, cuerpo: sesionAdminDePrueba },
+      rutas: {
+        'POST /api/v1/auth/logout/todos': {
+          estado: 500,
+          cuerpo: { error: { codigo: 'ERROR_INTERNO', mensaje: 'Algo falló.' } },
+        },
+      },
+    });
+    renderizarConProveedores(<App />, { ruta: '/admin/catalogo' });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cerrar sesión en todos los dispositivos' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo cerrar en los demás dispositivos',
+    );
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeEnabled();
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+  });
+
+  it('si al cerrar en todos el pase ya no valía (SIN_SESION), igual lleva al ingreso', async () => {
+    const api = simularApi({
+      sesion: { estado: 200, cuerpo: sesionAdminDePrueba },
+      rutas: { 'POST /api/v1/auth/logout/todos': sinSesion },
+    });
+    renderizarConProveedores(<App />, { ruta: '/admin/catalogo' });
+    const boton = await screen.findByRole('button', {
+      name: 'Cerrar sesión en todos los dispositivos',
+    });
+    api.cambiar({ sesion: sinSesion, rutas: { 'POST /api/v1/auth/logout/todos': sinSesion } });
+
+    await userEvent.click(boton);
+
+    await waitFor(() => expect(screen.getByLabelText('Email')).toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('si la API responde SIN_SESION a mitad de una tarea (venció), lleva al ingreso', async () => {

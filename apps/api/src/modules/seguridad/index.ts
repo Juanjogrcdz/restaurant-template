@@ -10,6 +10,7 @@ import type { Dependencias } from '../../shared/dependencias';
 import type { RestauranteContract } from '../restaurante/contracts/restaurante-contract';
 import type { SeguridadContract } from './contracts/seguridad-contract';
 import { registrarCerrarSesion } from './features/cerrar-sesion/cerrar-sesion';
+import { registrarCerrarSesionEnTodos } from './features/cerrar-sesion-en-todos/cerrar-sesion-en-todos';
 import { registrarConsultarSesion } from './features/consultar-sesion/consultar-sesion';
 import { registrarIniciarSesion } from './features/iniciar-sesion/iniciar-sesion';
 import { NOMBRE_COOKIE_SESION } from './sesion';
@@ -41,5 +42,6 @@ export async function registrarModuloSeguridad(
 
   registrarIniciarSesion(app, { ...dependencias, restaurante: contratos.restaurante });
   registrarCerrarSesion(app);
+  registrarCerrarSesionEnTodos(app, { db: dependencias.db, seguridad: contratos.seguridad });
   registrarConsultarSesion(app, { seguridad: contratos.seguridad });
 }

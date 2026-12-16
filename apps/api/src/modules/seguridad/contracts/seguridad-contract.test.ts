@@ -18,7 +18,7 @@ afterAll(async () => {
 /** App con dos rutas de ensayo: una para cualquier sesión y otra solo ADMIN. */
 async function appConRutasDeEnsayo(tx: Parameters<typeof construirApp>[0]['db']) {
   const app = await construirApp({ db: tx, reloj });
-  const seguridad = crearSeguridadContract({ reloj });
+  const seguridad = crearSeguridadContract({ db: tx, reloj });
   app.get('/api/v1/admin/ensayo-sesion', { preHandler: seguridad.exigirSesion }, (request) =>
     seguridad.usuarioDe(request),
   );

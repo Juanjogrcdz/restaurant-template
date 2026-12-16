@@ -20,6 +20,8 @@ function mensajeDeIngreso(error: unknown): string {
     if (error.codigo === 'CREDENCIALES_INVALIDAS') return error.message;
     // El límite de intentos: la API ya dice cuántos segundos esperar
     if (error.codigo === 'DEMASIADAS_SOLICITUDES') return error.message;
+    // Solo llega con la contraseña correcta: a esa persona sí se le explica
+    if (error.codigo === 'CUENTA_DESACTIVADA') return error.message;
   }
   return mensajeAmigable(error);
 }

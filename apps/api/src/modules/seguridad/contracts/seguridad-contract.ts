@@ -2,12 +2,21 @@
  * CONTRATO PÚBLICO del módulo seguridad: los GUARDIAS que otros módulos ponen
  * delante de sus rutas administrativas. Como el vigilante de la puerta:
  *   - exigirSesion: "¿tienes un pase vigente?" → si no, 401.
- *   - exigirRol('ADMIN'): "¿tu pase es de ADMIN?" → si no, 403.
+ *   - exigirRol('ADMIN'): "¿eres ADMIN?" → si no, 403.
+ *
+ * Doble revisión (ADR-18):
+ *   1. El SELLO del pase (firma + vencimiento): sin tocar la base de datos.
+ *   2. La LISTA del vigilante: ¿la cuenta sigue activa y el pase es de la
+ *      edición vigente? Así un pase copiado, o el de alguien desactivado,
+ *      deja de servir al instante. El rol también se lee de aquí: si el
+ *      ADMIN te cambia a OPERADOR, aplica en tu siguiente clic.
  *
  * Uso en una ruta:  app.put('/api/v1/admin/...', { preHandler: seguridad.exigirRol('ADMIN') }, ...)
  */
 import type { RolAdmin } from '@restaurante/shared';
+import { eq } from 'drizzle-orm';
 import type { FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
+import { usuariosAdmin } from '../../../db/schema/seguridad';
 import type { Dependencias } from '../../../shared/dependencias';
 import { ErrorDeAplicacion } from '../../../shared/http/errores';
 import type { UsuarioDeSesion } from '../sesion';
@@ -25,7 +34,7 @@ export interface SeguridadContract {
 
 const sinSesion = () => new ErrorDeAplicacion(401, 'SIN_SESION', 'Inicia sesión para continuar.');
 
-export function crearSeguridadContract({ reloj }: Pick<Dependencias, 'reloj'>): SeguridadContract {
+export function crearSeguridadContract({ db, reloj }: Dependencias): SeguridadContract {
   const exigirSesion: preHandlerAsyncHookHandler = async (request) => {
     try {
       // Lee la cookie, revisa la firma y que no haya vencido según NUESTRO
@@ -36,6 +45,24 @@ export function crearSeguridadContract({ reloj }: Pick<Dependencias, 'reloj'>): 
       // pistas a quien está probando pases falsificados)
       throw sinSesion();
     }
+
+    const pase = request.user;
+    const [usuario] = await db
+      .select({
+        email: usuariosAdmin.email,
+        rol: usuariosAdmin.rol,
+        activo: usuariosAdmin.activo,
+        versionSesion: usuariosAdmin.versionSesion,
+      })
+      .from(usuariosAdmin)
+      .where(eq(usuariosAdmin.id, pase.sub))
+      .limit(1);
+    // Cuenta borrada o desactivada, o pase de una edición anterior ("cerrar
+    // en todos los dispositivos"): la misma respuesta que un pase falso
+    if (!usuario?.activo || usuario.versionSesion !== pase.ver) throw sinSesion();
+
+    // Lo que dice la base de datos manda sobre lo que dice el pase
+    request.user = { ...pase, email: usuario.email, rol: usuario.rol };
   };
 
   return {

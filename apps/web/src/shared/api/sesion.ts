@@ -36,9 +36,15 @@ export function iniciarSesion(credenciales: InicioSesionEntrada) {
   return pedirApi('/api/v1/auth/login', sesionSchema, { metodo: 'POST', cuerpo: credenciales });
 }
 
+/** Cierra la sesión de ESTE dispositivo. */
 export function cerrarSesion() {
   // Responde 204 sin cuerpo: no hay nada que validar
   return pedirApi('/api/v1/auth/logout', z.unknown(), { metodo: 'POST' });
+}
+
+/** Cierra la sesión en TODOS los dispositivos (invalida cualquier copia del pase). */
+export function cerrarSesionEnTodos() {
+  return pedirApi('/api/v1/auth/logout/todos', z.unknown(), { metodo: 'POST' });
 }
 
 /** ¿Este error significa "tu sesión ya no vale"? */
