@@ -15,7 +15,9 @@
     "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed/seed.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
+    "@fastify/jwt": "^10.2.9",
     "@fastify/rate-limit": "^11.3.0",
     "@node-rs/argon2": "^2.2.2",
     "@restaurante/shared": "workspace:*",

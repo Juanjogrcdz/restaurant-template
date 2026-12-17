@@ -54,6 +54,8 @@ jobs:
       SEED_ADMIN_PASSWORD: AdminCi12345!
       SEED_OPERADOR_EMAIL: operador@ci.test
       SEED_OPERADOR_PASSWORD: OperadorCi12345!
+      # Firma de sesiones: solo existe dentro de este job, no protege nada real
+      SESION_SECRETO: secreto-de-ci-sin-valor-fuera-de-este-job-0123456789
 
     steps:
       - name: Descargar el código
@@ -127,7 +129,7 @@ jobs:
         run: docker build -f apps/api/Dockerfile -t restaurante-api .
 
       - name: Construir imagen de la web
-        run: docker build -f apps/web/Dockerfile --build-arg VITE_API_URL=http://localhost:3000 -t restaurante-web .
+        run: docker build -f apps/web/Dockerfile -t restaurante-web .
 
       - name: Argon2 (código nativo) funciona dentro de Alpine Linux
         run: >-
@@ -145,7 +147,8 @@ jobs:
       # nuevo y verificar que no salga humo antes de pruebas más profundas)
       - name: Prueba de humo de la API
         run: |
-          docker run -d --name api --network host -e DATABASE_URL -e CORS_ORIGINS=http://localhost:8080 restaurante-api
+          docker run -d --name api --network host -e DATABASE_URL -e CORS_ORIGINS=http://localhost:8080 \
+            -e SESION_SECRETO="$(openssl rand -base64 48)" restaurante-api
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:3000/api/v1/salud; then exit 0; fi
             sleep 1
@@ -155,9 +158,13 @@ jobs:
 
       - name: Prueba de humo de la web
         run: |
-          docker run -d --name web -p 8080:80 restaurante-web
+          # La API corre en la red del equipo: nginx la alcanza por host.docker.internal
+          docker run -d --name web -p 8080:80 --add-host=host.docker.internal:host-gateway \
+            -e API_URL_INTERNA=http://host.docker.internal:3000 restaurante-web
           sleep 2
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
           # Ruta profunda de la SPA: nginx debe devolver index.html, no un 404
           curl -fsS http://localhost:8080/pedido/PED-7K3QX | grep -q '<div id="root">'
+          # Proxy: /api/... en la dirección de la WEB debe llegar a la API
+          curl -fsS http://localhost:8080/api/v1/salud | grep -q '"estado"'
           echo "web OK"

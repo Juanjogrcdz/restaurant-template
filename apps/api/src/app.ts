@@ -1,28 +1,42 @@
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
 import { registrarModuloCatalogo } from './modules/catalogo';
 import { crearCatalogoContract } from './modules/catalogo/contracts/catalogo-contract';
 import { registrarModuloPedidos } from './modules/pedidos';
 import { registrarModuloRestaurante } from './modules/restaurante';
 import { crearRestauranteContract } from './modules/restaurante/contracts/restaurante-contract';
+import { registrarModuloSeguridad } from './modules/seguridad';
+import { crearSeguridadContract } from './modules/seguridad/contracts/seguridad-contract';
 import { env } from './shared/config/env';
 import type { Dependencias } from './shared/dependencias';
 import { ErrorDeAplicacion, registrarManejoDeErrores } from './shared/http/errores';
 import { registrarRutaSalud } from './shared/http/ruta-salud';
+import { serializarSolicitud } from './shared/http/serializar-solicitud';
 import { serializarError } from './shared/http/serializar-error';
 
 interface OpcionesApp {
   db: Dependencias['db'];
   /** Opcional: por defecto, el reloj real. Las pruebas pueden "detener el tiempo". */
   reloj?: Dependencias['reloj'];
-  /** Opcional: por defecto, TRUST_PROXY del entorno. Ver shared/config/env.ts. */
-  confiarEnProxy?: boolean;
+  /**
+   * Opcional: por defecto, TRUST_PROXY del entorno. Direcciones de nuestros
+   * proxies (false = ninguno). Ver shared/config/env.ts.
+   */
+  confiarEnProxy?: false | string;
   /**
    * Opcional, para pruebas: los logs de nivel error se escriben aquí (en vez
    * de la consola) para poder revisar QUÉ se registra.
    */
   destinoDeLogs?: { write: (linea: string) => void };
+  /** Con destinoDeLogs: desde qué nivel se escribe (por defecto, solo errores). */
+  nivelDeLogs?: 'error' | 'info';
+  /**
+   * Opcional, para auditorías: se llama con CADA ruta que se registra. Permite
+   * a una prueba descubrir todas las rutas (incluidas las que se agreguen en
+   * el futuro) en vez de depender de una lista escrita a mano.
+   */
+  alRegistrarRuta?: (ruta: RouteOptions) => void;
 }
 
 /**
@@ -39,6 +53,8 @@ export async function construirApp({
   reloj = () => new Date(),
   confiarEnProxy = env.TRUST_PROXY,
   destinoDeLogs,
+  nivelDeLogs = 'error',
+  alRegistrarRuta,
 }: OpcionesApp): Promise<FastifyInstance> {
   const dependencias: Dependencias = { db, reloj };
 
@@ -47,9 +63,10 @@ export async function construirApp({
     trustProxy: confiarEnProxy,
     logger: {
       // Los errores se registran SIN datos personales (ver serializar-error.ts)
-      serializers: { err: serializarError },
+      // ...y las peticiones, sin la query de la URL (ver serializar-solicitud.ts)
+      serializers: { err: serializarError, req: serializarSolicitud },
       ...(destinoDeLogs
-        ? { level: 'error', stream: destinoDeLogs }
+        ? { level: nivelDeLogs, stream: destinoDeLogs }
         : {
             level: env.LOG_LEVEL,
             // En desarrollo, logs legibles y con colores; en producción, JSON
@@ -60,6 +77,8 @@ export async function construirApp({
           }),
     },
   });
+
+  if (alRegistrarRuta) app.addHook('onRoute', alRegistrarRuta);
 
   // Una respuesta 429 también debe llevar los encabezados CORS: si no, el
   // navegador no puede leer el mensaje y lo trata como "sin conexión". Se
@@ -86,18 +105,29 @@ export async function construirApp({
 
   registrarManejoDeErrores(app);
 
+  // La API solo habla JSON. Fastify trae de fábrica un lector de text/plain:
+  // se quita porque es el tipo que un formulario HTML de OTRO sitio puede
+  // enviar sin permiso del navegador (CSRF). Ahora responde 415. Es una capa
+  // extra: la cookie SameSite=Strict ya no viaja desde otros sitios.
+  app.removeContentTypeParser('text/plain');
+
   // Infraestructura
   registrarRutaSalud(app, db);
 
-  // Módulos de negocio
-  registrarModuloRestaurante(app, dependencias);
-  registrarModuloCatalogo(app, dependencias);
-  // Pedidos depende de los otros dos módulos SOLO a través de sus contratos.
-  // app.ts es el único lugar que conoce a todos y los conecta.
-  registrarModuloPedidos(app, dependencias, {
+  // Contratos: las "ventanillas" por las que los módulos se hablan. app.ts es
+  // el único lugar que conoce a todos y los conecta.
+  const contratos = {
     restaurante: crearRestauranteContract(dependencias),
     catalogo: crearCatalogoContract(dependencias),
-  });
+    seguridad: crearSeguridadContract(dependencias),
+  };
+
+  // Módulos de negocio. Seguridad va primero: registra cookies y JWT, que
+  // usan los guardias de las rutas administrativas de los demás.
+  await registrarModuloSeguridad(app, dependencias, contratos);
+  registrarModuloRestaurante(app, dependencias, contratos);
+  registrarModuloCatalogo(app, dependencias, contratos);
+  registrarModuloPedidos(app, dependencias, contratos);
 
   return app;
 }

@@ -3,7 +3,16 @@
  */
 import { ROLES_ADMIN, type RolAdmin } from '@restaurante/shared';
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  integer,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import { listaSql, marcaDeTiempo } from './_utilidades';
 
 export const usuariosAdmin = pgTable(
@@ -14,6 +23,13 @@ export const usuariosAdmin = pgTable(
     // Nunca la contraseña: solo su hash (bcrypt/argon2), generado en la Fase 3
     passwordHash: text().notNull(),
     rol: varchar({ length: 20 }).$type<RolAdmin>().notNull().default('ADMIN'),
+    // false = cuenta desactivada (empleado que ya no trabaja aquí): no puede
+    // iniciar sesión y sus pases dejan de servir en la siguiente petición
+    activo: boolean().notNull().default(true),
+    // Número de "edición" de los pases. Cada pase lleva el número con el que
+    // se emitió; "Cerrar sesión en todos los dispositivos" lo sube en 1 y
+    // todos los pases anteriores quedan inválidos (como cambiar la cerradura)
+    versionSesion: integer().notNull().default(0),
     creadoEn: marcaDeTiempo(),
   },
   (t) => [

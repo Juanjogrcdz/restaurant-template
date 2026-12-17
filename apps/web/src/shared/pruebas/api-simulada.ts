@@ -4,10 +4,13 @@
  * Los datos cumplen los mismos esquemas de shared que la API verdadera.
  */
 import type {
+  CatalogoAdmin,
   MenuPublico,
   PedidoCreado,
   PedidoPublico,
   PerfilRestaurante,
+  Sesion,
+  UsuarioPanel,
 } from '@restaurante/shared';
 import { vi } from 'vitest';
 
@@ -108,6 +111,114 @@ function urlDe(entrada: RequestInfo | URL): URL {
 
 type Respuesta = { estado: number; cuerpo: unknown } | 'pendiente';
 
+// ─── Panel ──────────────────────────────────────────────────────────────────
+
+export const sesionAdminDePrueba: Sesion = {
+  email: 'duena@fonda.test',
+  rol: 'ADMIN',
+  // Medianoche en Bogotá, en un futuro lejano: el temporizador de vencimiento
+  // del panel usa el reloj REAL y no debe dispararse durante las pruebas
+  venceEn: '2099-12-16T05:00:00.000Z',
+};
+
+export const sesionOperadorDePrueba: Sesion = {
+  ...sesionAdminDePrueba,
+  email: 'cocina@fonda.test',
+  rol: 'OPERADOR',
+};
+
+/** El equipo del panel (slice #12): la dueña (la sesión de prueba), cocina y alguien que ya no está. */
+export const ID_DUENA = '0b5f0c3e-0000-4000-8000-000000000001';
+export const ID_COCINA = '0b5f0c3e-0000-4000-8000-000000000002';
+export const ID_ANTIGUO = '0b5f0c3e-0000-4000-8000-000000000003';
+export const equipoDePrueba: UsuarioPanel[] = [
+  {
+    id: ID_DUENA,
+    email: 'duena@fonda.test',
+    rol: 'ADMIN',
+    activo: true,
+    creadoEn: '2026-01-02T15:00:00.000Z',
+  },
+  {
+    id: ID_COCINA,
+    email: 'cocina@fonda.test',
+    rol: 'OPERADOR',
+    activo: true,
+    creadoEn: '2026-02-03T15:00:00.000Z',
+  },
+  {
+    id: ID_ANTIGUO,
+    email: 'antiguo@fonda.test',
+    rol: 'OPERADOR',
+    activo: false,
+    creadoEn: '2026-03-04T15:00:00.000Z',
+  },
+];
+
+export const sinSesion = {
+  estado: 401,
+  cuerpo: { error: { codigo: 'SIN_SESION', mensaje: 'Inicia sesión para continuar.' } },
+};
+
+export const ID_ENTRADAS = 1;
+export const ID_POSTRES = 2;
+export const ID_BEBIDAS = 3;
+export const ID_AREPA = '11111111-1111-4111-8111-111111111111';
+export const ID_FLAN = '22222222-2222-4222-8222-222222222222';
+
+export const catalogoAdminDePrueba: CatalogoAdmin = {
+  etiquetas: [
+    { nombre: 'Picante', slug: 'picante' },
+    { nombre: 'Vegetariano', slug: 'vegetariano' },
+  ],
+  categorias: [
+    {
+      id: ID_ENTRADAS,
+      nombre: 'Entradas',
+      ordenVisual: 0,
+      activa: true,
+      platos: [
+        {
+          id: ID_AREPA,
+          categoriaId: ID_ENTRADAS,
+          nombre: 'Arepa con queso',
+          descripcion: null,
+          precio: '8000.00',
+          imagenUrl: null,
+          disponible: true,
+          etiquetas: ['vegetariano'],
+        },
+      ],
+    },
+    {
+      id: ID_POSTRES,
+      nombre: 'Postres',
+      ordenVisual: 1,
+      activa: true,
+      platos: [
+        {
+          id: ID_FLAN,
+          categoriaId: ID_POSTRES,
+          nombre: 'Flan de coco',
+          descripcion: 'Casero',
+          precio: '6500.00',
+          imagenUrl: null,
+          disponible: false,
+          etiquetas: [],
+        },
+      ],
+    },
+    { id: ID_BEBIDAS, nombre: 'Bebidas', ordenVisual: 2, activa: false, platos: [] },
+  ],
+};
+
+/** Una petición tal como la recibió la API falsa. */
+export interface PeticionRegistrada {
+  metodo: string;
+  ruta: string;
+  cuerpo: unknown;
+}
+
 export interface OpcionesApi {
   perfil?: Respuesta;
   menu?: Respuesta;
@@ -115,6 +226,13 @@ export interface OpcionesApi {
   crearPedido?: Respuesta;
   /** GET /api/v1/pedidos/:codigo */
   pedido?: Respuesta;
+  /** GET /api/v1/auth/sesion (por defecto: 401, nadie ha iniciado sesión) */
+  sesion?: Respuesta;
+  /**
+   * Respuestas a medida por "MÉTODO /ruta" (ej. "PATCH /api/v1/admin/platos/x/disponibilidad").
+   * Tienen prioridad sobre todo lo demás. Puede ser una función del cuerpo enviado.
+   */
+  rutas?: Record<string, Respuesta | ((cuerpo: unknown) => Respuesta)>;
 }
 
 /**
@@ -128,7 +246,8 @@ export function simularApi(opciones: OpcionesApi = {}) {
     respuesta === 'pendiente'
       ? new Promise<Response>(() => {}) // nunca responde: servidor dormido
       : Promise.resolve(
-          new Response(JSON.stringify(respuesta.cuerpo), {
+          // Un 204 ("sin contenido") no puede llevar cuerpo
+          new Response(respuesta.estado === 204 ? null : JSON.stringify(respuesta.cuerpo), {
             status: respuesta.estado,
             headers: { 'Content-Type': 'application/json' },
           }),
@@ -136,6 +255,20 @@ export function simularApi(opciones: OpcionesApi = {}) {
 
   const fetchFalso = vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
     const url = urlDe(entrada);
+    const metodo = init?.method ?? 'GET';
+    const cuerpo = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+    const aMedida = actuales.rutas?.[`${metodo} ${url.pathname}`];
+    if (aMedida) return responder(typeof aMedida === 'function' ? aMedida(cuerpo) : aMedida);
+    if (url.pathname === '/api/v1/auth/sesion') return responder(actuales.sesion ?? sinSesion);
+    if (url.pathname === '/api/v1/admin/usuarios' && metodo === 'GET') {
+      return responder({ estado: 200, cuerpo: equipoDePrueba });
+    }
+    if (url.pathname === '/api/v1/admin/catalogo') {
+      return responder({ estado: 200, cuerpo: catalogoAdminDePrueba });
+    }
+    if (url.pathname === '/api/v1/auth/logout' || url.pathname === '/api/v1/auth/logout/todos') {
+      return responder({ estado: 204, cuerpo: null });
+    }
     if (url.pathname === '/api/v1/restaurante') {
       return responder(actuales.perfil ?? { estado: 200, cuerpo: perfilDePrueba });
     }
@@ -167,6 +300,15 @@ export function simularApi(opciones: OpcionesApi = {}) {
       fetchFalso.mock.calls
         .filter(([, init]) => init?.method === 'POST')
         .map(([, init]) => JSON.parse(init?.body as string) as unknown),
+    /** Todas las peticiones que NO son GET (lo que la web intentó cambiar), en orden. */
+    cambiosEnviados: (): PeticionRegistrada[] =>
+      fetchFalso.mock.calls
+        .filter(([, init]) => (init?.method ?? 'GET') !== 'GET')
+        .map(([entrada, init]) => ({
+          metodo: init?.method ?? 'GET',
+          ruta: urlDe(entrada).pathname,
+          cuerpo: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
+        })),
     /** Rutas pedidas (sin dominio ni parámetros), en orden. */
     rutasPedidas: () => fetchFalso.mock.calls.map(([entrada]) => urlDe(entrada).pathname),
     cambiar: (nuevas: OpcionesApi) => {

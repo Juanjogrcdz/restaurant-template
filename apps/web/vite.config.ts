@@ -25,8 +25,19 @@ function exigirModoProduccion(): Plugin {
   };
 }
 
+/**
+ * PROXY: el navegador le pide /api/... a la WEB (localhost:5173) y Vite se lo
+ * pasa a la API (localhost:3000), como una recepcionista que transfiere la
+ * llamada. Para el navegador, web y API son el MISMO sitio: la cookie de
+ * sesión es "propia" (Safari no la bloquea) y no hace falta CORS.
+ * En producción hace lo mismo nginx (Docker) o la plataforma de hosting.
+ */
+const proxyApi = { '/api': 'http://localhost:3000' };
+
 export default defineConfig({
   plugins: [react(), tailwindcss(), exigirModoProduccion()],
+  server: { proxy: proxyApi },
+  preview: { proxy: proxyApi },
   // Las variables VITE_* se leen del .env de la RAÍZ del monorepo (uno solo para todo)
   envDir: '../../',
 });

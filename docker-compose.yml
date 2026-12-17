@@ -41,6 +41,10 @@ services:
       # Dentro de la red de Docker, la base de datos se llama "postgres", no "localhost"
       DATABASE_URL: postgres://${POSTGRES_USER:-restaurante}:${POSTGRES_PASSWORD:-restaurante_dev}@postgres:5432/${POSTGRES_DB:-restaurante}
       CORS_ORIGINS: http://localhost:8080
+      # Las peticiones llegan a través del proxy de nginx: la IP real viene en X-Forwarded-For
+      # El nginx del servicio web vive en la red privada de Docker (ver .env.example)
+      TRUST_PROXY: uniquelocal
+      SESION_SECRETO: ${SESION_SECRETO:?Falta SESION_SECRETO en el .env (ver .env.example)}
     ports:
       - '3000:3000'
     depends_on:
@@ -53,7 +57,10 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        VITE_API_URL: http://localhost:3000
+        # Vacío: el navegador llama a /api en la misma dirección de la web (proxy de nginx)
+        VITE_API_URL: ''
+    environment:
+      API_URL_INTERNA: http://api:3000
     ports:
       - '8080:80'
     depends_on:
