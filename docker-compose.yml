@@ -44,7 +44,10 @@ services:
       # Las peticiones llegan a través del proxy de nginx: la IP real viene en X-Forwarded-For
       # El nginx del servicio web vive en la red privada de Docker (ver .env.example)
       TRUST_PROXY: uniquelocal
-      SESION_SECRETO: ${SESION_SECRETO:?Falta SESION_SECRETO en el .env (ver .env.example)}
+      # Sin ":?" (exigirla aquí): Compose revisa TODO el archivo antes de arrancar
+      # cualquier servicio, y "pnpm db:up" (solo Postgres) fallaba sin ella. La
+      # API la exige al arrancar, con un mensaje claro (shared/config/env.ts).
+      SESION_SECRETO: ${SESION_SECRETO:-}
     ports:
       - '3000:3000'
     depends_on:

@@ -83,7 +83,10 @@ export const esquemaEnv = z
     // NUNCA en el repositorio. Generar con: openssl rand -base64 48
     SESION_SECRETO: z
       .string()
-      .min(32, 'Debe tener al menos 32 caracteres (genera uno con: openssl rand -base64 48)'),
+      .min(
+        32,
+        'Debe tener al menos 32 caracteres (cómo generar uno: ver SESION_SECRETO en .env.example)',
+      ),
     // Intentos de inicio de sesión por IP cada 15 minutos (§5.1): frena a quien
     // prueba contraseñas una tras otra ("fuerza bruta")
     LIMITE_INICIO_SESION_POR_15_MINUTOS: z.coerce.number().int().positive().default(5),
