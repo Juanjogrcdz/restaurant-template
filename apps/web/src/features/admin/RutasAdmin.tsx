@@ -7,6 +7,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { PaginaNoEncontrada } from '../../shared/ui/PaginaNoEncontrada';
 import { PaginaCatalogoAdmin } from './catalogo/PaginaCatalogoAdmin';
 import { PaginaEquipo } from './equipo/PaginaEquipo';
+import { PaginaPedidos } from './pedidos/PaginaPedidos';
 import { PaginaPerfilAdmin } from './perfil/PaginaPerfilAdmin';
 import { LayoutPanel } from './sesion/LayoutPanel';
 import { PaginaIngreso } from './sesion/PaginaIngreso';
@@ -24,6 +25,7 @@ export default function RutasAdmin() {
         }
       >
         <Route index element={<Navigate to="catalogo" replace />} />
+        <Route path="pedidos" element={<PaginaPedidos />} />
         <Route path="catalogo" element={<PaginaCatalogoAdmin />} />
         <Route
           path="perfil"
