@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { urlBaseDeDatosSchema } from './url-base-de-datos';
 
 /**
  * Validación de variables de entorno al arrancar ("fail fast").
@@ -15,12 +16,7 @@ export const esquemaEnv = z
     LOG_LEVEL: z
       .enum(['silent', 'fatal', 'error', 'warn', 'info', 'debug', 'trace'])
       .default('info'),
-    DATABASE_URL: z
-      .string()
-      .url()
-      .refine((url) => url.startsWith('postgres://') || url.startsWith('postgresql://'), {
-        message: 'Debe ser una URL de PostgreSQL (postgres://...)',
-      }),
+    DATABASE_URL: urlBaseDeDatosSchema,
     CORS_ORIGINS: z
       .string()
       .default('http://localhost:5173')
