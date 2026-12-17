@@ -44,7 +44,13 @@ export function registrarIniciarSesion(
     '/api/v1/auth/login',
     {
       config: {
-        rateLimit: { max: env.LIMITE_INICIO_SESION_POR_15_MINUTOS, timeWindow: '15 minutes' },
+        rateLimit: {
+          max: env.LIMITE_INICIO_SESION_POR_15_MINUTOS,
+          timeWindow: '15 minutes',
+          // SIEMPRE por IP, tenga o no un pase: quien ya inició sesión no debe
+          // poder "estrenar" un cupo aparte para probar contraseñas
+          keyGenerator: (request) => `ip:${request.ip}`,
+        },
       },
     },
     async (request, reply) => {

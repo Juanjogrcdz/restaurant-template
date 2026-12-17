@@ -86,11 +86,31 @@ export async function construirApp({
   // cada RUTA, y Fastify corre primero los de la app (lo verifica una prueba).
   await app.register(cors, { origin: env.CORS_ORIGINS });
 
-  // Límite de solicitudes por IP (§5.1). Cada ruta puede fijar uno más estricto
-  // con `config.rateLimit`. Como un torniquete: deja pasar a todos, pero no a
-  // la misma persona 100 veces por minuto.
+  // Contratos: las "ventanillas" por las que los módulos se hablan. app.ts es
+  // el único lugar que conoce a todos y los conecta.
+  const contratos = {
+    restaurante: crearRestauranteContract(dependencias),
+    catalogo: crearCatalogoContract(dependencias),
+    seguridad: crearSeguridadContract(dependencias),
+  };
+
+  // Límite de solicitudes (§5.1). Cada ruta puede fijar uno más estricto con
+  // `config.rateLimit`. Como un torniquete: deja pasar a todos, pero no a la
+  // misma persona 100 veces por minuto.
+  //
+  // ¿Quién es "la misma persona"? (ADR-22)
+  //   - Con un pase de FIRMA válida: el usuario. En un restaurante, la caja,
+  //     la cocina y los meseros salen por el mismo router (una sola IP): si
+  //     contara por IP, se bloquearían entre ellos.
+  //   - Sin pase, o con uno inventado: la IP, como siempre. Por eso se exige
+  //     la firma: si bastara con "decir" quién eres, cada petición podría
+  //     inventarse un usuario distinto y estrenar un cupo nuevo.
   await app.register(rateLimit, {
     global: true,
+    keyGenerator: (request) => {
+      const usuario = contratos.seguridad.idDeSolicitante(request);
+      return usuario ? `usuario:${usuario}` : `ip:${request.ip}`;
+    },
     max: env.LIMITE_GENERAL_POR_MINUTO,
     timeWindow: '1 minute',
     // El plugin LANZA lo que devuelve esta función: con ErrorDeAplicacion, el
@@ -113,14 +133,6 @@ export async function construirApp({
 
   // Infraestructura
   registrarRutaSalud(app, db);
-
-  // Contratos: las "ventanillas" por las que los módulos se hablan. app.ts es
-  // el único lugar que conoce a todos y los conecta.
-  const contratos = {
-    restaurante: crearRestauranteContract(dependencias),
-    catalogo: crearCatalogoContract(dependencias),
-    seguridad: crearSeguridadContract(dependencias),
-  };
 
   // Módulos de negocio. Seguridad va primero: registra cookies y JWT, que
   // usan los guardias de las rutas administrativas de los demás.
