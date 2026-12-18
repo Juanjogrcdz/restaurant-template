@@ -310,6 +310,40 @@ describe('GET /api/v1/admin/pedidos', () => {
   });
 });
 
+describe('Rendimiento: el índice del orden de la lista', () => {
+  /**
+   * Con pocos pedidos PostgreSQL prefiere leer la tabla (es lo más barato), así
+   * que aquí se le PROHÍBE leerla entera y ordenar en memoria: si aun así el
+   * plan necesita un Sort, el índice (creado_en, id) no sirve para este orden.
+   * Atrapa que alguien lo borre o lo declare .desc() (sale "DESC NULLS LAST"
+   * y no coincide con ORDER BY ... DESC, que pone los nulos primero: medido).
+   * Las consultas imitan el ORDER BY y el cursor de listarPedidosOperacion.
+   */
+  async function plan(tx: BaseDeDatos, consulta: string): Promise<string> {
+    await tx.execute(sql`set local enable_seqscan = off`);
+    await tx.execute(sql`set local enable_sort = off`);
+    const filas = await tx.execute<{ 'QUERY PLAN': string }>(sql.raw(`explain ${consulta}`));
+    return filas.map((f) => f['QUERY PLAN']).join('\n');
+  }
+
+  it.each([
+    ['"Todos", primera página', ''],
+    [
+      '"Cargar más" (comparación de parejas del cursor)',
+      `where (creado_en, id) < ('2026-01-01 00:00:00+00'::timestamptz, '${randomUUID()}'::uuid)`,
+    ],
+  ])('%s: recorre el índice, sin ordenar en memoria', async (_nombre, donde) => {
+    await enTransaccionDesechable(db, async (tx) => {
+      const texto = await plan(
+        tx,
+        `select id from pedidos ${donde} order by creado_en desc, id desc limit 31`,
+      );
+      expect(texto).toContain('pedidos_creado_id_idx');
+      expect(texto).not.toMatch(/\bSort\b/);
+    });
+  });
+});
+
 describe('Datos personales fuera de los logs', () => {
   it('la búsqueda (?q=nombre del cliente) no queda escrita en el log de la petición', async () => {
     await enTransaccionDesechable(db, async (tx) => {

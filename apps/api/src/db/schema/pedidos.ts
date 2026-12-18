@@ -44,6 +44,14 @@ export const pedidos = pgTable(
     ),
     // Panel operativo: "pedidos EN_PROCESO, del más reciente al más antiguo"
     index('pedidos_estado_creado_idx').on(t.estado, t.creadoEn.desc()),
+    // Lista del personal sin filtro de estado ("Todos", "Entregados") y cada
+    // "Cargar más": el MISMO orden que el cursor (creado_en, id). Sin él,
+    // PostgreSQL lee la tabla entera y ordena (medido: 100k pedidos → 13 ms
+    // y creciendo; con él, 0,1 ms en cualquier página). ADR-21.
+    // OJO: ASCENDENTE a propósito. PostgreSQL lo recorre al revés y eso da
+    // "DESC NULLS FIRST", lo que pide ORDER BY ... DESC. Uno declarado .desc()
+    // sale "DESC NULLS LAST" y el planificador lo IGNORA (medido).
+    index('pedidos_creado_id_idx').on(t.creadoEn, t.id),
   ],
 );
 
