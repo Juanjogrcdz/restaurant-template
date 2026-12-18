@@ -76,7 +76,10 @@ export function LayoutPanel() {
           <Link to="/admin/catalogo" className="font-bold">
             {perfil?.nombreComercial ?? 'Panel'}
           </Link>
-          <nav aria-label="Secciones del panel" className="flex gap-1">
+          <nav aria-label="Secciones del panel" className="flex flex-wrap gap-1">
+            <NavLink to="/admin/pedidos" className={claseEnlace}>
+              Pedidos
+            </NavLink>
             <NavLink to="/admin/catalogo" className={claseEnlace}>
               Catálogo
             </NavLink>

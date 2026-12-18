@@ -1,0 +1,1 @@
+CREATE INDEX "pedidos_creado_id_idx" ON "pedidos" USING btree ("creado_en","id");

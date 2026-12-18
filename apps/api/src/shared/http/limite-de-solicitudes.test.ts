@@ -1,5 +1,6 @@
 /**
- * Pruebas del LÍMITE DE SOLICITUDES por IP (ESPECIFICACION §5.1).
+ * Pruebas del LÍMITE DE SOLICITUDES (ESPECIFICACION §5.1): por IP para el
+ * público y por persona en el panel (ADR-22).
  *
  * Cada construirApp() tiene sus propios contadores (en memoria), así que las
  * pruebas no se afectan entre sí. Se usan peticiones inválidas a propósito
@@ -12,6 +13,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { construirApp } from '../../app';
 import { env } from '../config/env';
 import { cerrarConexion, db } from '../db/cliente';
+import { type Credenciales, crearUsuarioDePrueba, iniciarSesion } from '../pruebas/sesiones';
+import { enTransaccionDesechable } from '../pruebas/transaccion-desechable';
 
 let app: FastifyInstance;
 
@@ -178,5 +181,131 @@ describe('IP detrás de un proxy (TRUST_PROXY)', () => {
     } finally {
       await conProxy.close();
     }
+  });
+});
+
+// ─── Por persona en el panel (ADR-22) ────────────────────────────────────────
+
+/** Una app con usuarios de prueba, todos "detrás del mismo router" (misma IP). */
+async function restaurante(
+  prueba: (contexto: {
+    appDelRestaurante: FastifyInstance;
+    caja: { sesion: string };
+    cocina: { sesion: string };
+    credencialesCaja: Credenciales;
+  }) => Promise<void>,
+) {
+  await enTransaccionDesechable(db, async (tx) => {
+    const appDelRestaurante = await construirApp({ db: tx });
+    try {
+      const credencialesCaja = await crearUsuarioDePrueba(tx, 'OPERADOR', 'caja@prueba.test');
+      const caja = await iniciarSesion(appDelRestaurante, credencialesCaja);
+      const cocina = await iniciarSesion(
+        appDelRestaurante,
+        await crearUsuarioDePrueba(tx, 'OPERADOR', 'cocina@prueba.test'),
+      );
+      await prueba({ appDelRestaurante, caja, cocina, credencialesCaja });
+    } finally {
+      await appDelRestaurante.close();
+    }
+  });
+}
+
+const ROUTER_DEL_RESTAURANTE = '198.51.100.7';
+const QUIEN_SOY: InjectOptions = { method: 'GET', url: '/api/v1/auth/sesion' };
+
+async function repetirEn(
+  destino: FastifyInstance,
+  veces: number,
+  opciones: InjectOptions,
+): Promise<number[]> {
+  const estados: number[] = [];
+  for (let i = 0; i < veces; i++) estados.push((await destino.inject(opciones)).statusCode);
+  return estados;
+}
+
+/** Un pase con la forma correcta pero FIRMA INVENTADA (sin conocer el secreto). */
+function paseFalsificado(sub: string): string {
+  const parte = (objeto: object) => Buffer.from(JSON.stringify(objeto)).toString('base64url');
+  return `${parte({ alg: 'HS256', typ: 'JWT' })}.${parte({ sub, ver: 0, exp: 4_102_444_800 })}.firma-inventada`;
+}
+
+describe('límite de solicitudes por persona en el panel', () => {
+  it('dos empleados detrás del MISMO router no se bloquean entre sí', async () => {
+    await restaurante(async ({ appDelRestaurante, caja, cocina }) => {
+      const desdeElRouter = { ...QUIEN_SOY, remoteAddress: ROUTER_DEL_RESTAURANTE };
+
+      const estadosCaja = await repetirEn(appDelRestaurante, env.LIMITE_GENERAL_POR_MINUTO + 1, {
+        ...desdeElRouter,
+        cookies: caja,
+      });
+      const cocinaDespues = await appDelRestaurante.inject({ ...desdeElRouter, cookies: cocina });
+      const clienteDespues = await appDelRestaurante.inject({
+        method: 'GET',
+        url: '/api/v1/restaurante',
+        remoteAddress: ROUTER_DEL_RESTAURANTE,
+      });
+
+      expect(estadosCaja.at(-1)).toBe(429); // la caja sí agotó SU cupo
+      expect(cocinaDespues.statusCode).toBe(200); // la cocina sigue trabajando
+      expect(clienteDespues.statusCode).toBe(200); // y el wifi de clientes también
+    });
+  });
+
+  it('el cupo sigue a la persona aunque cambie de red (wifi → datos del celular)', async () => {
+    await restaurante(async ({ appDelRestaurante, caja }) => {
+      await repetirEn(appDelRestaurante, env.LIMITE_GENERAL_POR_MINUTO, {
+        ...QUIEN_SOY,
+        cookies: caja,
+        remoteAddress: ROUTER_DEL_RESTAURANTE,
+      });
+
+      const desdeOtraRed = await appDelRestaurante.inject({
+        ...QUIEN_SOY,
+        cookies: caja,
+        remoteAddress: '203.0.113.99',
+      });
+
+      expect(desdeOtraRed.statusCode).toBe(429);
+    });
+  });
+
+  it('pases con firma INVENTADA cuentan por IP: inventarse usuarios no da cupos nuevos', async () => {
+    await restaurante(async ({ appDelRestaurante }) => {
+      const estados: number[] = [];
+      for (let i = 0; i <= env.LIMITE_GENERAL_POR_MINUTO; i++) {
+        const sub = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+        const respuesta = await appDelRestaurante.inject({
+          ...QUIEN_SOY,
+          cookies: { sesion: paseFalsificado(sub) },
+          remoteAddress: '203.0.113.66',
+        });
+        estados.push(respuesta.statusCode);
+      }
+
+      expect(estados.slice(0, -1).every((estado) => estado === 401)).toBe(true);
+      expect(estados.at(-1)).toBe(429);
+    });
+  });
+
+  it('el login cuenta SIEMPRE por IP: tener sesión no da intentos extra de contraseña', async () => {
+    await restaurante(async ({ appDelRestaurante, caja, credencialesCaja }) => {
+      const intento = {
+        method: 'POST' as const,
+        url: '/api/v1/auth/login',
+        payload: { email: credencialesCaja.email, contrasena: 'no-es-esta-123' },
+        remoteAddress: ROUTER_DEL_RESTAURANTE,
+      };
+
+      // Se gastan los intentos CON el pase de la caja...
+      await repetirEn(appDelRestaurante, env.LIMITE_INICIO_SESION_POR_15_MINUTOS, {
+        ...intento,
+        cookies: caja,
+      });
+      // ...y sin pase, desde la misma IP, ya no quedan
+      const sinPase = await appDelRestaurante.inject(intento);
+
+      expect(sinPase.statusCode).toBe(429);
+    });
   });
 });

@@ -7,6 +7,7 @@ import type {
   CatalogoAdmin,
   MenuPublico,
   PedidoCreado,
+  PedidoOperacion,
   PedidoPublico,
   PerfilRestaurante,
   Sesion,
@@ -212,6 +213,80 @@ export const catalogoAdminDePrueba: CatalogoAdmin = {
   ],
 };
 
+/** Pedidos de la vista de operación (slice #9), del más nuevo al más antiguo. */
+export const ID_PEDIDO_PENDIENTE = '33333333-3333-4333-8333-000000000001';
+export const ID_PEDIDO_EN_PROCESO = '33333333-3333-4333-8333-000000000002';
+export const ID_PEDIDO_ENTREGADO = '33333333-3333-4333-8333-000000000003';
+export const ID_PEDIDO_CANCELADO = '33333333-3333-4333-8333-000000000004';
+
+export function pedidoOperacion(cambios: Partial<PedidoOperacion> = {}): PedidoOperacion {
+  return {
+    id: ID_PEDIDO_PENDIENTE,
+    codigoCorto: 'PED-AB2CD',
+    estado: 'PENDIENTE_PAGO',
+    nombreCliente: 'María Pérez',
+    telefonoContacto: '+57 300 111 2233',
+    tipoEntrega: 'DOMICILIO',
+    direccionEntrega: 'Calle 10 # 20-30, apto 401',
+    notasGenerales: 'Timbre dañado, llamar al llegar',
+    items: [
+      {
+        nombre: 'Arepa con queso',
+        cantidad: 2,
+        precioUnitario: '8000.00',
+        subtotal: '16000.00',
+        notas: 'Sin sal',
+      },
+    ],
+    total: '16000.00',
+    creadoEn: '2026-12-01T17:05:00.000Z', // 12:05 p. m. en Bogotá
+    actualizadoEn: '2026-12-01T17:05:00.000Z',
+    ...cambios,
+  };
+}
+
+export const pedidosOperacionDePrueba: PedidoOperacion[] = [
+  pedidoOperacion(),
+  pedidoOperacion({
+    id: ID_PEDIDO_EN_PROCESO,
+    codigoCorto: 'PED-EF3GH',
+    estado: 'EN_PROCESO',
+    nombreCliente: 'Juan Gómez',
+    tipoEntrega: 'RECOGER',
+    direccionEntrega: null,
+    notasGenerales: null,
+    creadoEn: '2026-12-01T16:50:00.000Z',
+  }),
+  pedidoOperacion({
+    id: ID_PEDIDO_ENTREGADO,
+    codigoCorto: 'PED-JK4MN',
+    estado: 'ENTREGADO',
+    nombreCliente: 'Ana Ruiz',
+    creadoEn: '2026-12-01T15:00:00.000Z',
+  }),
+  pedidoOperacion({
+    id: ID_PEDIDO_CANCELADO,
+    codigoCorto: 'PED-PQ5RS',
+    estado: 'CANCELADO',
+    nombreCliente: 'Luis Díaz',
+    creadoEn: '2026-12-01T14:00:00.000Z',
+  }),
+];
+
+/** Filtra como el servidor (estado y búsqueda simple), en una sola página. */
+export function filtrarPedidos(pedidos: PedidoOperacion[], url: URL) {
+  const estados = url.searchParams.get('estado')?.split(',') ?? [];
+  const q = url.searchParams.get('q')?.toLowerCase();
+  return {
+    pedidos: pedidos.filter(
+      (p) =>
+        (estados.length === 0 || estados.includes(p.estado)) &&
+        (!q || `${p.codigoCorto} ${p.nombreCliente}`.toLowerCase().includes(q)),
+    ),
+    siguienteCursor: null,
+  };
+}
+
 /** Una petición tal como la recibió la API falsa. */
 export interface PeticionRegistrada {
   metodo: string;
@@ -230,9 +305,10 @@ export interface OpcionesApi {
   sesion?: Respuesta;
   /**
    * Respuestas a medida por "MÉTODO /ruta" (ej. "PATCH /api/v1/admin/platos/x/disponibilidad").
-   * Tienen prioridad sobre todo lo demás. Puede ser una función del cuerpo enviado.
+   * Tienen prioridad sobre todo lo demás. Puede ser una función del cuerpo enviado
+   * (y de la URL, para leer sus parámetros).
    */
-  rutas?: Record<string, Respuesta | ((cuerpo: unknown) => Respuesta)>;
+  rutas?: Record<string, Respuesta | ((cuerpo: unknown, url: URL) => Respuesta)>;
 }
 
 /**
@@ -258,10 +334,13 @@ export function simularApi(opciones: OpcionesApi = {}) {
     const metodo = init?.method ?? 'GET';
     const cuerpo = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
     const aMedida = actuales.rutas?.[`${metodo} ${url.pathname}`];
-    if (aMedida) return responder(typeof aMedida === 'function' ? aMedida(cuerpo) : aMedida);
+    if (aMedida) return responder(typeof aMedida === 'function' ? aMedida(cuerpo, url) : aMedida);
     if (url.pathname === '/api/v1/auth/sesion') return responder(actuales.sesion ?? sinSesion);
     if (url.pathname === '/api/v1/admin/usuarios' && metodo === 'GET') {
       return responder({ estado: 200, cuerpo: equipoDePrueba });
+    }
+    if (url.pathname === '/api/v1/admin/pedidos' && metodo === 'GET') {
+      return responder({ estado: 200, cuerpo: filtrarPedidos(pedidosOperacionDePrueba, url) });
     }
     if (url.pathname === '/api/v1/admin/catalogo') {
       return responder({ estado: 200, cuerpo: catalogoAdminDePrueba });
@@ -309,6 +388,9 @@ export function simularApi(opciones: OpcionesApi = {}) {
           ruta: urlDe(entrada).pathname,
           cuerpo: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
         })),
+    /** URLs completas pedidas (con parámetros) a una ruta, en orden. */
+    urlsPedidas: (ruta: string): URL[] =>
+      fetchFalso.mock.calls.map(([entrada]) => urlDe(entrada)).filter((u) => u.pathname === ruta),
     /** Rutas pedidas (sin dominio ni parámetros), en orden. */
     rutasPedidas: () => fetchFalso.mock.calls.map(([entrada]) => urlDe(entrada).pathname),
     cambiar: (nuevas: OpcionesApi) => {
