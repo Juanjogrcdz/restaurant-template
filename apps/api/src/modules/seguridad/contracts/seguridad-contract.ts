@@ -19,7 +19,7 @@ import type { FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { usuariosAdmin } from '../../../db/schema/seguridad';
 import type { Dependencias } from '../../../shared/dependencias';
 import { ErrorDeAplicacion } from '../../../shared/http/errores';
-import type { UsuarioDeSesion } from '../sesion';
+import { type CargaDeSesion, NOMBRE_COOKIE_SESION, type UsuarioDeSesion } from '../sesion';
 
 export type { UsuarioDeSesion } from '../sesion';
 
@@ -30,6 +30,13 @@ export interface SeguridadContract {
   exigirRol(...roles: RolAdmin[]): preHandlerAsyncHookHandler;
   /** Quién hizo la petición. Solo en rutas protegidas por uno de los guardias. */
   usuarioDe(request: FastifyRequest): UsuarioDeSesion;
+  /**
+   * Id del usuario si la petición trae un pase con FIRMA válida y vigente;
+   * si no, null. No consulta la base de datos (no dice si sigue activo): sirve
+   * para contar el límite de solicitudes por persona, que se revisa ANTES que
+   * los guardias. Una cookie inventada no tiene firma válida → null.
+   */
+  idDeSolicitante(request: FastifyRequest): string | null;
 }
 
 const sinSesion = () => new ErrorDeAplicacion(401, 'SIN_SESION', 'Inicia sesión para continuar.');
@@ -75,6 +82,18 @@ export function crearSeguridadContract({ db, reloj }: Dependencias): SeguridadCo
           throw new ErrorDeAplicacion(403, 'SIN_PERMISO', 'No tienes permiso para esta acción.');
         }
       };
+    },
+
+    idDeSolicitante(request) {
+      const pase = request.cookies[NOMBRE_COOKIE_SESION];
+      if (!pase) return null;
+      try {
+        return request.server.jwt.verify<CargaDeSesion>(pase, {
+          clockTimestamp: reloj().getTime(),
+        }).sub;
+      } catch {
+        return null;
+      }
     },
 
     usuarioDe(request) {

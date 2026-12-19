@@ -17,11 +17,22 @@ const script = fileURLToPath(new URL('./migrar.ts', import.meta.url));
 // se lanza desde la raíz del repositorio, donde tsx no está instalado)
 const carpetaApi = fileURLToPath(new URL('../..', import.meta.url));
 
-/** Corre el script con un entorno mínimo (sin heredar las variables de la prueba). */
+/**
+ * Variables del SISTEMA OPERATIVO que todo proceso necesita (no son de la
+ * API). En Windows, sin SystemRoot el proceso ni siquiera puede abrir
+ * conexiones de red: la prueba fallaría por eso y no por lo que se prueba.
+ */
+const entornoDelSistema = Object.fromEntries(
+  ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'ComSpec', 'TEMP', 'TMP']
+    .map((nombre) => [nombre, process.env[nombre]])
+    .filter((par): par is [string, string] => par[1] !== undefined),
+);
+
+/** Corre el script con un entorno mínimo (sin heredar las variables de la API). */
 const migrarCon = (entorno: Record<string, string>) =>
   ejecutar(process.execPath, ['--import', 'tsx', script], {
     cwd: carpetaApi,
-    env: { PATH: process.env.PATH ?? '', ...entorno },
+    env: { ...entornoDelSistema, ...entorno },
     timeout: 60_000,
   });
 
