@@ -11,7 +11,7 @@
 | V1.4 | JSON de la API en camelCase (`abiertoAhora`); la base de datos sigue en snake_case (ADR-13). |
 | V1.5 | Formato regional del restaurante (`formato_regional`, BCP 47): los precios se muestran como en el país donde se cobra, no según el navegador del visitante (ADR-14). |
 | V1.6 | Revocación de sesiones: `usuarios_admin.activo` y `version_sesion`; "Cerrar sesión" cierra solo el dispositivo y `POST /api/v1/auth/logout/todos` cierra todos; el rol se lee de la base de datos en cada petición (ADR-18). Nuevo slice #12 gestionar-usuarios (ADR-19). Cambio de estado con concurrencia optimista (ADR-20). Lista de pedidos paginada por cursor y logs sin la query de la URL (ADR-21). Límite de solicitudes por usuario en el panel (ADR-22). |
-| V1.7 | Despliegue: la web en Vercel reenvía `/api/*` a la API en Render (`vercel.json`), con un encabezado secreto que permite a la API usar la IP real del visitante; caché de Vercel apagado para la API; `PORT` de la plataforma como respaldo de `API_PORT` (ADR-23). Nuevo slice #13 cambiar-contrasena-propia. El panel abre en Pedidos. Hora de vencimiento de la sesión con el formato regional del restaurante. |
+| V1.7 | Despliegue: la web en Vercel reenvía `/api/*` a la API en Render (`vercel.json`), con un encabezado secreto que permite a la API usar la IP real del visitante; caché de Vercel apagado para la API; `PORT` de la plataforma como respaldo de `API_PORT` (ADR-23). `render.yaml` con migraciones al arrancar. Nuevo slice #13 cambiar-contrasena-propia. El panel abre en Pedidos. Hora de vencimiento de la sesión con el formato regional del restaurante. |
 | V1.3 | TypeScript 6 por compatibilidad con ESLint · fronteras entre módulos verificadas por ESLint · Prettier (ADR-11 y ADR-12). |
 | V1.2 | Fechas `TIMESTAMPTZ`, email único sin distinguir mayúsculas y restricciones `CHECK` (ADR-09 y ADR-10). |
 | V1.1 | Zona horaria configurable y horarios que cruzan medianoche · código corto alfanumérico no adivinable · sin FK entre módulos · dinero en unidades mínimas enteras · bloqueo de pedidos con el local cerrado · estado `ENTREGADO` · matriz de permisos por rol · etiquetas gestionadas solo por seed · rate limiting · tests de integración · CI · caché de tema · pnpm. Ver §8. |
@@ -294,8 +294,8 @@ Los valores son configurables por variables de entorno.
 ## 6. Despliegue Económico ($0 USD/mes) y UX
 
 - **Frontend:** sitio estático en Vercel, que además reenvía `/api/*` a la API (ADR-15 y ADR-23). Configuración en `apps/web/vercel.json`.
-- **Backend:** Render (plan gratuito).
-- **Base de datos:** Neon o Supabase (plan gratuito).
+- **Backend:** Render (plan gratuito, Docker), descrito en `render.yaml` (Blueprint). El plan gratuito no tiene *pre-deploy command*: el contenedor aplica las migraciones al arrancar y solo si salen bien inicia el servidor (`exec`, para recibir SIGTERM). Solo despliega con el CI en verde (`autoDeployTrigger: checksPass`).
+- **Base de datos:** Neon, región AWS us-east-1 (misma zona que Render `virginia`).
 - **Imágenes:** URLs externas o Cloudinary (plan gratuito).
 - **Cold start:** el backend gratuito de Render se duerme tras 15 min sin visitas y tarda ~1 min en despertar (Vercel espera hasta 120 s) (Neon también suspende la base de datos). El frontend debe mostrar skeleton loaders y mensajes amables; nunca una pantalla en blanco.
 - **Caché de tema (V1.1):** el `ThemeProvider` guarda en `localStorage` la última configuración recibida (colores, nombre) y la aplica de inmediato en la siguiente visita, mientras llega la respuesta de la API. Así se evita el parpadeo de colores por defecto.
