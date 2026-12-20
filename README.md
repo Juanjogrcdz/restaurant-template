@@ -26,7 +26,7 @@ pnpm dev                 # API en :3000 y web en :5173
 
 Verifica que todo funcione en <http://localhost:3000/api/v1/salud>.
 
-Usuarios demo del panel (definidos en `.env`): `admin@demo.com` / `Admin12345!` (ADMIN) y `operador@demo.com` / `Operador12345!` (OPERADOR).
+Usuarios demo del panel (definidos en `.env`): `admin@demo.com` / `Admin-demo-2026` (ADMIN) y `operador@demo.com` / `Operador-demo-2026` (OPERADOR). Mínimo 12 caracteres, la misma regla del panel.
 
 ## Comandos
 

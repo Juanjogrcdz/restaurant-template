@@ -1,6 +1,7 @@
 /**
- * AUDITORÍA PERMANENTE DEL PANEL (Día 8): cada ruta /api/v1/admin/* exige
- * sesión, y el OPERADOR recibe 403 en las exclusivas del ADMIN.
+ * AUDITORÍA PERMANENTE DEL PANEL (Día 8): cada ruta /api/v1/admin/* y
+ * /api/v1/auth/* exige sesión (salvo las declaradas públicas: entrar y salir),
+ * y el OPERADOR recibe 403 en las exclusivas del ADMIN.
  *
  * Las rutas NO se listan a mano: se DESCUBREN mientras la app las registra.
  * Si mañana alguien agrega una ruta al panel y olvida decidir quién puede
@@ -17,7 +18,12 @@ import { comoUsuario } from './shared/pruebas/sesiones';
 import { enTransaccionDesechable } from './shared/pruebas/transaccion-desechable';
 
 /** Matriz de permisos (§4.2 de la especificación), ruta por ruta. */
-const PERMISOS: Record<string, 'SOLO_ADMIN' | 'ADMIN_Y_OPERADOR'> = {
+const PERMISOS: Record<string, 'PUBLICA' | 'SOLO_ADMIN' | 'ADMIN_Y_OPERADOR'> = {
+  'POST /api/v1/auth/login': 'PUBLICA',
+  'POST /api/v1/auth/logout': 'PUBLICA',
+  'GET /api/v1/auth/sesion': 'ADMIN_Y_OPERADOR',
+  'PUT /api/v1/auth/contrasena': 'ADMIN_Y_OPERADOR',
+  'POST /api/v1/auth/logout/todos': 'ADMIN_Y_OPERADOR',
   'GET /api/v1/admin/catalogo': 'ADMIN_Y_OPERADOR',
   'PATCH /api/v1/admin/platos/:id/disponibilidad': 'ADMIN_Y_OPERADOR',
   'POST /api/v1/admin/categorias': 'SOLO_ADMIN',
@@ -35,13 +41,14 @@ const PERMISOS: Record<string, 'SOLO_ADMIN' | 'ADMIN_Y_OPERADOR'> = {
 };
 
 let rutasDelPanel: { metodo: HTTPMethods; url: string }[] = [];
+let rutasProtegidas: typeof rutasDelPanel = [];
 
 beforeAll(async () => {
   const descubiertas: typeof rutasDelPanel = [];
   const app = await construirApp({
     db,
     alRegistrarRuta: ({ method, url }) => {
-      if (!url.startsWith('/api/v1/admin')) return;
+      if (!/^\/api\/v1\/(admin|auth)\//.test(url)) return;
       for (const metodo of [method].flat()) {
         // HEAD lo crea Fastify solo, como copia de cada GET
         if (metodo !== 'HEAD') descubiertas.push({ metodo, url });
@@ -50,6 +57,11 @@ beforeAll(async () => {
   });
   await app.close();
   rutasDelPanel = descubiertas;
+  // Las que exigen sesión. "Cerrar en todos" va AL FINAL: invalida el pase
+  // con el que se prueban las demás
+  rutasProtegidas = descubiertas
+    .filter(({ metodo, url }) => PERMISOS[`${metodo} ${url}`] !== 'PUBLICA')
+    .sort((a, b) => Number(a.url.endsWith('/todos')) - Number(b.url.endsWith('/todos')));
 });
 
 afterAll(async () => {
@@ -76,7 +88,7 @@ describe('Auditoría: rutas del panel', () => {
   it('SIN sesión, todas responden 401 SIN_SESION (y no tocan nada)', async () => {
     await enTransaccionDesechable(db, (tx) =>
       comoUsuario(tx, null, async (pedir) => {
-        for (const { metodo, url } of rutasDelPanel) {
+        for (const { metodo, url } of rutasProtegidas) {
           const respuesta = await pedir({
             method: metodo,
             url: await urlDeEjemplo(url, tx),
@@ -95,7 +107,7 @@ describe('Auditoría: rutas del panel', () => {
   it('como OPERADOR: 403 en las de ADMIN; pasa el guardia en las compartidas', async () => {
     await enTransaccionDesechable(db, (tx) =>
       comoUsuario(tx, 'OPERADOR', async (pedir) => {
-        for (const { metodo, url } of rutasDelPanel) {
+        for (const { metodo, url } of rutasProtegidas) {
           // Cuerpo vacío: si el guardia deja pasar, la validación responde 400
           // (o 200 en las lecturas) y nada cambia
           const respuesta = await pedir({
@@ -108,7 +120,7 @@ describe('Auditoría: rutas del panel', () => {
           if (PERMISOS[ruta] === 'SOLO_ADMIN') {
             expect.soft(respuesta.statusCode, ruta).toBe(403);
           } else {
-            expect.soft([200, 400], ruta).toContain(respuesta.statusCode);
+            expect.soft([200, 204, 400], ruta).toContain(respuesta.statusCode);
           }
         }
       }),
@@ -118,14 +130,14 @@ describe('Auditoría: rutas del panel', () => {
   it('como ADMIN: el guardia deja pasar en todas', async () => {
     await enTransaccionDesechable(db, (tx) =>
       comoUsuario(tx, 'ADMIN', async (pedir) => {
-        for (const { metodo, url } of rutasDelPanel) {
+        for (const { metodo, url } of rutasProtegidas) {
           const respuesta = await pedir({
             method: metodo,
             url: await urlDeEjemplo(url, tx),
             payload: {},
           });
 
-          expect.soft([200, 400], `${metodo} ${url}`).toContain(respuesta.statusCode);
+          expect.soft([200, 204, 400], `${metodo} ${url}`).toContain(respuesta.statusCode);
         }
       }),
     );

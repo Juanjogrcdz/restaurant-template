@@ -112,7 +112,7 @@ describe('Ingreso al panel', () => {
     expect(api.cambiosEnviados()).toEqual([]);
   });
 
-  it('?volver hacia otro sitio se ignora: tras ingresar va al catálogo', async () => {
+  it('?volver hacia otro sitio se ignora: tras ingresar va a los pedidos', async () => {
     simularApi({ rutas: { [LOGIN]: { estado: 200, cuerpo: sesionAdminDePrueba } } });
     renderizarConProveedores(<App />, {
       ruta: '/admin/ingresar?volver=https://sitio-falso.example',
@@ -120,7 +120,7 @@ describe('Ingreso al panel', () => {
 
     await ingresar('duena@fonda.test', 'secreta');
 
-    expect(await screen.findByRole('heading', { name: 'Catálogo' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Pedidos' })).toBeInTheDocument();
   });
 
   it('con la sesión ya iniciada, /admin/ingresar lleva directo al panel', async () => {
@@ -128,7 +128,7 @@ describe('Ingreso al panel', () => {
 
     renderizarConProveedores(<App />, { ruta: '/admin/ingresar' });
 
-    expect(await screen.findByRole('heading', { name: 'Catálogo' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Pedidos' })).toBeInTheDocument();
   });
 });
 
@@ -142,6 +142,14 @@ describe('Panel con sesión', () => {
     expect(
       await screen.findByText(/Administrador · Tu sesión vence a las 12:00/),
     ).toBeInTheDocument();
+  });
+
+  it('/admin abre en Pedidos: es lo que el restaurante mira todo el día', async () => {
+    simularApi({ sesion: { estado: 200, cuerpo: sesionAdminDePrueba } });
+
+    renderizarConProveedores(<App />, { ruta: '/admin' });
+
+    expect(await screen.findByRole('heading', { name: 'Pedidos' })).toBeInTheDocument();
   });
 
   it('el OPERADOR no ve "Perfil" en el menú, y si entra a la URL ve un aviso', async () => {

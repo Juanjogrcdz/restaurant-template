@@ -6,7 +6,11 @@
  * /admin/ingresar?volver=https://sitio-falso.com llevaría al dueño, recién
  * autenticado y confiado, a una página falsa (una "redirección abierta").
  */
-export const INICIO_PANEL = '/admin/catalogo';
+/**
+ * Pantalla de inicio del panel: los pedidos, porque es lo que el restaurante
+ * mira todo el día (el catálogo se edita de vez en cuando).
+ */
+export const INICIO_PANEL = '/admin/pedidos';
 
 export function destinoSeguro(volver: string | null): string {
   if (!volver) return INICIO_PANEL;

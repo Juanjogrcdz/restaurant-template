@@ -13,6 +13,7 @@ import { Link, Navigate, useLocation } from 'react-router';
 import { consultaSesion } from '../../../shared/api/sesion';
 import { Esqueleto } from '../../../shared/ui/Esqueleto';
 import { MensajeDeError } from '../../../shared/ui/MensajeDeError';
+import { INICIO_PANEL } from './destino-seguro';
 
 export function RutaProtegida({ children }: { children: ReactNode }) {
   const sesion = useQuery(consultaSesion);
@@ -49,8 +50,8 @@ export function SoloRoles({ roles, children }: { roles: RolAdmin[]; children: Re
     <div className="mx-auto max-w-md py-16 text-center">
       <h1 className="text-xl font-bold">No tienes permiso para ver esta sección</h1>
       <p className="mt-2 text-stone-600">Pídele al administrador del restaurante que lo haga.</p>
-      <Link to="/admin/catalogo" className="mt-6 inline-block underline">
-        Ir al catálogo
+      <Link to={INICIO_PANEL} className="mt-6 inline-block underline">
+        Ir a los pedidos
       </Link>
     </div>
   );

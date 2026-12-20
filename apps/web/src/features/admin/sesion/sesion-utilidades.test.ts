@@ -28,10 +28,23 @@ describe('destinoSeguro', () => {
 describe('vencimiento de la sesión', () => {
   it('se describe en la hora del restaurante, no en la del navegador', () => {
     // 05:00 UTC = medianoche en Bogotá = 06:00 en Madrid
-    expect(describirVencimiento('2026-12-16T05:00:00.000Z', 'America/Bogota')).toMatch(
+    const bogota = { zonaHoraria: 'America/Bogota', formatoRegional: 'es-CO' };
+    expect(describirVencimiento('2026-12-16T05:00:00.000Z', bogota)).toMatch(
       /^Tu sesión vence a las 12:00\u00A0a\.\u00A0m\.$/,
     );
-    expect(describirVencimiento('2026-12-16T05:00:00.000Z', 'Europe/Madrid')).toMatch(/6:00/);
+    const madrid = { zonaHoraria: 'Europe/Madrid', formatoRegional: 'es-ES' };
+    expect(describirVencimiento('2026-12-16T05:00:00.000Z', madrid)).toMatch(/6:00$/);
+  });
+
+  it('se escribe con el formato regional del restaurante (no uno fijo de Colombia)', () => {
+    const miami = { zonaHoraria: 'America/New_York', formatoRegional: 'en-US' };
+    expect(describirVencimiento('2026-12-16T05:00:00.000Z', miami)).toBe(
+      'Tu sesión vence a las 12:00\u00A0AM',
+    );
+    const madrid = { zonaHoraria: 'Europe/Madrid', formatoRegional: 'es-ES' };
+    expect(describirVencimiento('2026-12-16T23:00:00.000Z', madrid)).toBe(
+      'Tu sesión vence a las 0:00',
+    );
   });
 
   it('el temporizador espera hasta 1 s DESPUÉS del vencimiento', () => {
