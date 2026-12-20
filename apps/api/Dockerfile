@@ -35,5 +35,12 @@ COPY --from=build /repo/apps/api/src/db/migrations ./dist/migrations
 # Nunca ejecutar como root dentro del contenedor
 USER node
 EXPOSE 3000
-# Para aplicar migraciones en producción: docker run <imagen> node dist/migrar.js
-CMD ["node", "--enable-source-maps", "dist/server.js"]
+# Al arrancar: primero las migraciones pendientes y, SOLO si salen bien, el
+# servidor. Así funciona igual en Render (cuyo plan gratuito no tiene
+# "pre-deploy command"), en docker compose y en el CI: la imagen trae su forma
+# de arrancar y ninguna plataforma tiene que repetirla (ni citar comillas a su
+# manera). Si una migración falla, el contenedor termina con error y la
+# plataforma conserva la versión anterior.
+# `exec`: el servidor REEMPLAZA al shell y recibe directo la señal de apagado
+# (SIGTERM) para cerrar ordenadamente.
+CMD ["/bin/sh", "-c", "node dist/migrar.js && exec node --enable-source-maps dist/server.js"]

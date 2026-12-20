@@ -19,12 +19,10 @@ services:
     dockerfilePath: ./apps/api/Dockerfile
     # El Dockerfile necesita todo el monorepo (packages/shared, lockfile)
     dockerContext: .
-    # El plan gratuito no tiene "pre-deploy command" (solo planes pagos): las
-    # migraciones corren al arrancar, ANTES que el servidor. Si fallan, el
-    # contenedor no arranca, el despliegue falla y sigue la versión anterior.
-    # `exec`: el servidor reemplaza al shell y recibe directo la señal de
-    # apagado (SIGTERM) para cerrar ordenadamente.
-    dockerCommand: /bin/sh -c "node dist/migrar.js && exec node --enable-source-maps dist/server.js"
+    # Sin dockerCommand A PROPÓSITO: la imagen ya arranca migrando y luego el
+    # servidor (CMD del Dockerfile). El plan gratuito no tiene "pre-deploy
+    # command", y el campo Docker Command de Render no interpreta comillas
+    # como una terminal (el primer despliegue falló por eso).
     healthCheckPath: /api/v1/salud
     # Solo se despliega si el CI de GitHub pasó (lint, tipos, pruebas, build)
     autoDeployTrigger: checksPass
