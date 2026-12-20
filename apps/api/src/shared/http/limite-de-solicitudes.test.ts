@@ -184,6 +184,101 @@ describe('IP detrás de un proxy (TRUST_PROXY)', () => {
   });
 });
 
+// ─── Detrás de Vercel: proxy con secreto (ADR-23) ───────────────────────────
+
+describe('IP detrás de Vercel (proxy con secreto)', () => {
+  const SECRETO = 'pulsera-de-prueba-con-mas-de-32-caracteres';
+  const IP_DE_VERCEL = '76.76.21.21'; // todas las peticiones llegan desde aquí
+
+  /** Lo que recibe la API: Render (10.0.0.1) conecta; Vercel agregó sus datos. */
+  const visitante = (ip: string, pulsera: string | null = SECRETO): InjectOptions => ({
+    ...CREAR_PEDIDO,
+    remoteAddress: '10.0.0.1',
+    headers: {
+      'x-forwarded-for': `${ip}, ${IP_DE_VERCEL}`,
+      'x-real-ip': ip,
+      ...(pulsera !== null && { 'x-proxy-secreto': pulsera }),
+    },
+  });
+
+  async function conVercel(
+    secreto: string,
+    prueba: (vercel: FastifyInstance) => Promise<void>,
+    extra: Partial<Parameters<typeof construirApp>[0]> = {},
+  ) {
+    const vercel = await construirApp({
+      db,
+      confiarEnProxy: 'uniquelocal',
+      proxyConSecreto: { secreto, encabezadoIp: 'x-real-ip' },
+      ...extra,
+    });
+    try {
+      await prueba(vercel);
+    } finally {
+      await vercel.close();
+    }
+  }
+
+  it('con la pulsera auténtica, cada visitante tiene su propio contador', async () => {
+    await conVercel(SECRETO, async (vercel) => {
+      await repetirEn(vercel, env.LIMITE_CREAR_PEDIDO_POR_MINUTO, visitante('198.51.100.1'));
+
+      expect((await vercel.inject(visitante('198.51.100.1'))).statusCode).toBe(429);
+      expect((await vercel.inject(visitante('198.51.100.2'))).statusCode).toBe(400);
+    });
+  });
+
+  it.each([
+    ['sin pulsera', null],
+    ['con una pulsera inventada', 'pulsera-falsa-con-mas-de-32-caracteres-xx'],
+    ['con la pulsera casi igual', `${SECRETO.slice(0, -1)}X`],
+  ])('%s, la IP que dice el encabezado NO cuenta (se ve la de Vercel)', async (_caso, pulsera) => {
+    await conVercel(SECRETO, async (vercel) => {
+      // Un atacante que llama directo a la API inventa una IP en cada intento
+      const estados: number[] = [];
+      for (let i = 0; i <= env.LIMITE_CREAR_PEDIDO_POR_MINUTO; i++) {
+        estados.push((await vercel.inject(visitante(`203.0.113.${i}`, pulsera))).statusCode);
+      }
+      expect(estados.at(-1)).toBe(429);
+    });
+  });
+
+  it('sin secreto configurado (local, Docker), nadie puede usar la pulsera', async () => {
+    await conVercel('', async (vercel) => {
+      const estados: number[] = [];
+      for (let i = 0; i <= env.LIMITE_CREAR_PEDIDO_POR_MINUTO; i++) {
+        estados.push((await vercel.inject(visitante(`203.0.113.${i}`, ''))).statusCode);
+      }
+      expect(estados.at(-1)).toBe(429);
+    });
+  });
+
+  it('con pulsera auténtica pero un valor que no es una IP, se ignora', async () => {
+    await conVercel(SECRETO, async (vercel) => {
+      const estados: number[] = [];
+      for (let i = 0; i <= env.LIMITE_CREAR_PEDIDO_POR_MINUTO; i++) {
+        estados.push((await vercel.inject(visitante(`no-es-ip-${i}`))).statusCode);
+      }
+      expect(estados.at(-1)).toBe(429);
+    });
+  });
+
+  it('el log registra la IP real del visitante y nunca la pulsera', async () => {
+    const lineas: string[] = [];
+    await conVercel(
+      SECRETO,
+      async (vercel) => {
+        await vercel.inject(visitante('198.51.100.9'));
+      },
+      { destinoDeLogs: { write: (linea) => void lineas.push(linea) }, nivelDeLogs: 'info' },
+    );
+    const log = lineas.join('');
+    expect(log).toContain('"remoteAddress":"198.51.100.9"');
+    expect(log).not.toContain(SECRETO);
+    expect(log).not.toContain(IP_DE_VERCEL);
+  });
+});
+
 // ─── Por persona en el panel (ADR-22) ────────────────────────────────────────
 
 /** Una app con usuarios de prueba, todos "detrás del mismo router" (misma IP). */
