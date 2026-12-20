@@ -17,6 +17,7 @@ import {
   consultaSesion,
   esSesionPerdida,
 } from '../../../shared/api/sesion';
+import { INICIO_PANEL } from './destino-seguro';
 import { describirVencimiento, msHastaVencer } from './vencimiento';
 
 const claseEnlace = ({ isActive }: { isActive: boolean }) =>
@@ -73,7 +74,7 @@ export function LayoutPanel() {
       <meta name="robots" content="noindex" />
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-          <Link to="/admin/catalogo" className="font-bold">
+          <Link to={INICIO_PANEL} className="font-bold">
             {perfil?.nombreComercial ?? 'Panel'}
           </Link>
           <nav aria-label="Secciones del panel" className="flex flex-wrap gap-1">
@@ -99,7 +100,7 @@ export function LayoutPanel() {
               <p className="font-medium">{sesion.email}</p>
               <p className="text-xs text-stone-500">
                 {sesion.rol === 'ADMIN' ? 'Administrador' : 'Operador'}
-                {perfil && ` · ${describirVencimiento(sesion.venceEn, perfil.zonaHoraria)}`}
+                {perfil && ` · ${describirVencimiento(sesion.venceEn, perfil)}`}
               </p>
             </div>
             <button
@@ -117,6 +118,12 @@ export function LayoutPanel() {
                 No se pudo cerrar en los demás dispositivos. Intenta de nuevo.
               </p>
             )}
+            <Link
+              to="/admin/mi-contrasena"
+              className="text-stone-600 underline underline-offset-2 hover:text-stone-900"
+            >
+              Cambiar mi contraseña
+            </Link>
             <button
               type="button"
               onClick={() => salidaEnTodos.mutate()}

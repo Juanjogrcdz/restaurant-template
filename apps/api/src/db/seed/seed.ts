@@ -8,6 +8,7 @@
  * Es un script de infraestructura: por eso, a diferencia de los módulos, sí
  * puede escribir en las tablas de todos los módulos.
  */
+import { contrasenaNuevaSchema } from '@restaurante/shared';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { hashearContrasena } from '../../modules/seguridad/domain/contrasenas';
@@ -25,11 +26,13 @@ import {
 import { datosDemo } from './datos-demo';
 
 // Las credenciales iniciales vienen del entorno, nunca escritas en el código.
+// Las contraseñas siguen la MISMA política que el panel (mínimo 12): si no,
+// el dueño no podría volver a ponerla desde "Cambiar mi contraseña".
 const esquemaCredenciales = z.object({
   SEED_ADMIN_EMAIL: z.email(),
-  SEED_ADMIN_PASSWORD: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
+  SEED_ADMIN_PASSWORD: contrasenaNuevaSchema,
   SEED_OPERADOR_EMAIL: z.email(),
-  SEED_OPERADOR_PASSWORD: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
+  SEED_OPERADOR_PASSWORD: contrasenaNuevaSchema,
 });
 
 /** Busca un valor en un mapa y falla con un mensaje claro si no existe. */

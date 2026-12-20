@@ -1,13 +1,16 @@
 /**
  * Texto del vencimiento de la sesión, en la hora DEL RESTAURANTE (la misma
- * con la que la API calculó el corte de las 12).
+ * con la que la API calculó el corte de las 12) y escrita como en su país
+ * (`formatoRegional`: "12:00 a. m." en Colombia, "0:00" en España).
  */
-export function describirVencimiento(venceEn: string, zonaHoraria: string): string {
-  const hora = new Intl.DateTimeFormat('es-CO', {
+export function describirVencimiento(
+  venceEn: string,
+  { zonaHoraria, formatoRegional }: { zonaHoraria: string; formatoRegional: string },
+): string {
+  const hora = new Intl.DateTimeFormat(formatoRegional, {
     timeZone: zonaHoraria,
     hour: 'numeric',
     minute: '2-digit',
-    hour12: true,
   }).format(new Date(venceEn));
   // Espacios que no se parten: "12:00 a. m." nunca queda "12:00 a." + "m."
   return `Tu sesión vence a las ${hora.replace(/\s/g, '\u00A0')}`;

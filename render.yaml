@@ -1,0 +1,67 @@
+# ==============================================================================
+# Render Blueprint: la API en producción, descrita como código.
+#
+# En Render: New → Blueprint → elegir este repositorio. Render lee este archivo,
+# crea el servicio y pide los valores marcados con `sync: false` (los secretos
+# nunca se escriben aquí). Guía completa: README → "Despliegue".
+#
+# Referencia: https://render.com/docs/blueprint-spec
+# Probado en apps/api/src/despliegue/render.test.ts
+# ==============================================================================
+services:
+  - type: web
+    name: restaurante-api
+    runtime: docker
+    plan: free
+    # La misma región que la base de datos de Neon (AWS us-east-1): cada
+    # consulta cruza menos distancia
+    region: virginia
+    dockerfilePath: ./apps/api/Dockerfile
+    # El Dockerfile necesita todo el monorepo (packages/shared, lockfile)
+    dockerContext: .
+    # El plan gratuito no tiene "pre-deploy command" (solo planes pagos): las
+    # migraciones corren al arrancar, ANTES que el servidor. Si fallan, el
+    # contenedor no arranca, el despliegue falla y sigue la versión anterior.
+    # `exec`: el servidor reemplaza al shell y recibe directo la señal de
+    # apagado (SIGTERM) para cerrar ordenadamente.
+    dockerCommand: /bin/sh -c "node dist/migrar.js && exec node --enable-source-maps dist/server.js"
+    healthCheckPath: /api/v1/salud
+    # Solo se despliega si el CI de GitHub pasó (lint, tipos, pruebas, build)
+    autoDeployTrigger: checksPass
+    # Cambios solo en la web (que vive en Vercel) no redespliegan la API
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/shared/**
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - tsconfig.base.json
+        - render.yaml
+      ignoredPaths:
+        - '**/*.test.ts'
+    envVars:
+      # --- Secretos: Render los pide al crear el Blueprint (o los genera) ---
+      # Neon → Connection string (con ?sslmode=require)
+      - key: DATABASE_URL
+        sync: false
+      # Firma de los pases de sesión: Render genera 256 bits aleatorios
+      - key: SESION_SECRETO
+        generateValue: true
+      # El MISMO valor que PROXY_SECRETO en Vercel (ADR-23)
+      - key: PROXY_SECRETO
+        sync: false
+      # --- Configuración (no secreta) ---
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # El balanceador de Render se conecta desde su red privada. A confirmar
+      # con los logs del primer despliegue (README → "Verificar la IP real").
+      - key: TRUST_PROXY
+        value: uniquelocal
+      - key: PROXY_ENCABEZADO_IP
+        value: x-real-ip
+      # La dirección pública de la web en Vercel (ej. https://mi-restaurante.vercel.app)
+      - key: CORS_ORIGINS
+        sync: false

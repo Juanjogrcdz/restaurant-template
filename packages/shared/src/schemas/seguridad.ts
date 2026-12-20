@@ -68,6 +68,23 @@ export const cambioUsuarioSchema = z
 /** PUT /api/v1/admin/usuarios/:id/contrasena */
 export const restablecerContrasenaSchema = z.object({ contrasena: contrasenaNuevaSchema });
 
+/**
+ * PUT /api/v1/auth/contrasena — cada persona cambia SU contraseña.
+ * Pide la actual (como el login: basta con que no esté vacía) para que quien
+ * encuentre el panel abierto en un computador compartido no pueda adueñarse de
+ * la cuenta. La nueva sigue la política de siempre y debe ser distinta.
+ */
+export const cambioContrasenaPropiaSchema = z
+  .object({
+    actual: z.string().min(1, 'Escribe tu contraseña actual').max(200),
+    nueva: contrasenaNuevaSchema,
+  })
+  .strict()
+  .refine((c) => c.nueva !== c.actual, {
+    error: 'La nueva contraseña debe ser distinta de la actual',
+    path: ['nueva'],
+  });
+
 /** Un usuario del panel tal como lo ve el ADMIN. Nunca incluye el hash. */
 export const usuarioPanelSchema = z.object({
   id: z.uuid(),
@@ -84,3 +101,4 @@ export type UsuarioNuevoEntrada = z.input<typeof usuarioNuevoSchema>;
 export type CambioUsuario = z.infer<typeof cambioUsuarioSchema>;
 export type RestablecerContrasenaEntrada = z.input<typeof restablecerContrasenaSchema>;
 export type UsuarioPanel = z.infer<typeof usuarioPanelSchema>;
+export type CambioContrasenaPropia = z.input<typeof cambioContrasenaPropiaSchema>;

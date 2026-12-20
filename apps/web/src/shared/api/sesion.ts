@@ -10,7 +10,12 @@
  * mitad de una tarea), se marca la sesión como cerrada y el panel lleva a la
  * página de ingreso.
  */
-import { type InicioSesionEntrada, type Sesion, sesionSchema } from '@restaurante/shared';
+import {
+  type CambioContrasenaPropia,
+  type InicioSesionEntrada,
+  type Sesion,
+  sesionSchema,
+} from '@restaurante/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ErrorDeApi, pedirApi } from './cliente';
@@ -45,6 +50,14 @@ export function cerrarSesion() {
 /** Cierra la sesión en TODOS los dispositivos (invalida cualquier copia del pase). */
 export function cerrarSesionEnTodos() {
   return pedirApi('/api/v1/auth/logout/todos', z.unknown(), { metodo: 'POST' });
+}
+
+/**
+ * Cambia la contraseña de quien tiene la sesión. La API cierra sus OTROS
+ * dispositivos y entrega a este un pase nuevo (mismo vencimiento).
+ */
+export function cambiarMiContrasena(cambio: CambioContrasenaPropia) {
+  return pedirApi('/api/v1/auth/contrasena', sesionSchema, { metodo: 'PUT', cuerpo: cambio });
 }
 
 /** ¿Este error significa "tu sesión ya no vale"? */

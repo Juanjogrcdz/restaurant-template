@@ -5,6 +5,7 @@
  */
 import { Navigate, Route, Routes } from 'react-router';
 import { PaginaNoEncontrada } from '../../shared/ui/PaginaNoEncontrada';
+import { PaginaMiContrasena } from './cuenta/PaginaMiContrasena';
 import { PaginaCatalogoAdmin } from './catalogo/PaginaCatalogoAdmin';
 import { PaginaEquipo } from './equipo/PaginaEquipo';
 import { PaginaPedidos } from './pedidos/PaginaPedidos';
@@ -24,9 +25,10 @@ export default function RutasAdmin() {
           </RutaProtegida>
         }
       >
-        <Route index element={<Navigate to="catalogo" replace />} />
+        <Route index element={<Navigate to="pedidos" replace />} />
         <Route path="pedidos" element={<PaginaPedidos />} />
         <Route path="catalogo" element={<PaginaCatalogoAdmin />} />
+        <Route path="mi-contrasena" element={<PaginaMiContrasena />} />
         <Route
           path="perfil"
           element={

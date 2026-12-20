@@ -14,6 +14,7 @@ export function CampoContrasena({
   alCambiar,
   error,
   autoFocus = false,
+  ayuda = `Mínimo ${LARGO_MINIMO_CONTRASENA} caracteres. Una frase es más fácil de recordar: «pollo asado con papas». Entrégasela en persona.`,
 }: {
   id: string;
   etiqueta: string;
@@ -21,22 +22,19 @@ export function CampoContrasena({
   alCambiar: (valor: string) => void;
   error: string | undefined;
   autoFocus?: boolean;
+  ayuda?: string;
 }) {
   const [visible, setVisible] = useState(false);
   return (
-    <Campo
-      id={id}
-      etiqueta={etiqueta}
-      error={error}
-      ayuda={`Mínimo ${LARGO_MINIMO_CONTRASENA} caracteres. Una frase es más fácil de recordar: «pollo asado con papas». Entrégasela en persona.`}
-    >
+    <Campo id={id} etiqueta={etiqueta} error={error} ayuda={ayuda}>
       <div className="flex gap-2">
         <input
           id={id}
           type={visible ? 'text' : 'password'}
           value={valor}
           onChange={(evento) => alCambiar(evento.target.value)}
-          // Que el navegador no la autocomplete con la contraseña del ADMIN
+          // Que el navegador no la autocomplete con una contraseña guardada
+          // (y que el gestor de contraseñas ofrezca guardar la nueva)
           autoComplete="new-password"
           maxLength={200}
           autoFocus={autoFocus}

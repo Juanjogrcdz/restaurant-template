@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cambioUsuarioSchema,
+  cambioContrasenaPropiaSchema,
   contrasenaNuevaSchema,
   inicioSesionSchema,
   usuarioNuevoSchema,
@@ -77,5 +78,36 @@ describe('usuarioNuevoSchema y cambioUsuarioSchema', () => {
       rol: 'OPERADOR',
       activo: true,
     });
+  });
+});
+
+describe('cambioContrasenaPropiaSchema', () => {
+  it('acepta la actual (cualquiera no vacía) y una nueva válida', () => {
+    expect(
+      cambioContrasenaPropiaSchema.parse({ actual: 'vieja', nueva: 'pollo asado con papas' }),
+    ).toEqual({ actual: 'vieja', nueva: 'pollo asado con papas' });
+  });
+
+  it.each([
+    ['sin la actual', { actual: '', nueva: 'pollo asado con papas' }],
+    ['nueva corta', { actual: 'vieja', nueva: 'corta' }],
+    [
+      'nueva igual a la actual',
+      { actual: 'pollo asado con papas', nueva: 'pollo asado con papas' },
+    ],
+    [
+      'campos de más (p. ej. otro usuario)',
+      { actual: 'vieja', nueva: 'pollo asado con papas', id: 'x' },
+    ],
+  ])('rechaza: %s', (_caso, entrada) => {
+    expect(cambioContrasenaPropiaSchema.safeParse(entrada).success).toBe(false);
+  });
+
+  it('el error de "igual a la actual" se muestra junto al campo nueva', () => {
+    const r = cambioContrasenaPropiaSchema.safeParse({
+      actual: 'x'.repeat(12),
+      nueva: 'x'.repeat(12),
+    });
+    expect(r.error?.issues[0]?.path).toEqual(['nueva']);
   });
 });

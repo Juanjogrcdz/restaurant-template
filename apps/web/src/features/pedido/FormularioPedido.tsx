@@ -225,7 +225,7 @@ export function FormularioPedido({
             onChange={(evento) => cambiar('notasGenerales', evento.target.value)}
             maxLength={500}
             rows={2}
-            placeholder="Ej.: pago en efectivo con billete de $50.000"
+            placeholder="Ej.: pago en efectivo, necesito cambio"
             {...atributosDeError('notasGenerales', errores)}
             className={claseCampo('notasGenerales')}
           />

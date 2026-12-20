@@ -50,3 +50,29 @@ describe('Variables de entorno: TRUST_PROXY (direcciones de nuestros proxies)', 
     expect(leer(valor).success).toBe(false);
   });
 });
+
+describe('Variables de entorno: puerto', () => {
+  it('sin API_PORT usa PORT (lo fija Render); API_PORT, si está, manda', () => {
+    expect(esquemaEnv.parse(minimas).API_PORT).toBe(3000);
+    expect(esquemaEnv.parse({ ...minimas, PORT: '10000' }).API_PORT).toBe(10_000);
+    expect(esquemaEnv.parse({ ...minimas, PORT: '10000', API_PORT: '4000' }).API_PORT).toBe(4000);
+  });
+});
+
+describe('Variables de entorno: proxy con secreto (Vercel, ADR-23)', () => {
+  it('desactivado por defecto; si se usa, al menos 32 caracteres', () => {
+    expect(esquemaEnv.parse(minimas).PROXY_SECRETO).toBe('');
+    expect(esquemaEnv.safeParse({ ...minimas, PROXY_SECRETO: 'corto' }).success).toBe(false);
+    expect(esquemaEnv.safeParse({ ...minimas, PROXY_SECRETO: 'x'.repeat(32) }).success).toBe(true);
+  });
+
+  it('el encabezado de la IP es x-real-ip por defecto y solo admite nombres válidos', () => {
+    expect(esquemaEnv.parse(minimas).PROXY_ENCABEZADO_IP).toBe('x-real-ip');
+    expect(
+      esquemaEnv.parse({ ...minimas, PROXY_ENCABEZADO_IP: 'X-Forwarded-For' }).PROXY_ENCABEZADO_IP,
+    ).toBe('x-forwarded-for');
+    expect(esquemaEnv.safeParse({ ...minimas, PROXY_ENCABEZADO_IP: 'x real ip' }).success).toBe(
+      false,
+    );
+  });
+});

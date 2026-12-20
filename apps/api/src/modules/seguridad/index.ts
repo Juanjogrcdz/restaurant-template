@@ -9,6 +9,7 @@ import { env } from '../../shared/config/env';
 import type { Dependencias } from '../../shared/dependencias';
 import type { RestauranteContract } from '../restaurante/contracts/restaurante-contract';
 import type { SeguridadContract } from './contracts/seguridad-contract';
+import { registrarCambiarContrasenaPropia } from './features/cambiar-contrasena-propia/cambiar-contrasena-propia';
 import { registrarCerrarSesion } from './features/cerrar-sesion/cerrar-sesion';
 import { registrarCerrarSesionEnTodos } from './features/cerrar-sesion-en-todos/cerrar-sesion-en-todos';
 import { registrarConsultarSesion } from './features/consultar-sesion/consultar-sesion';
@@ -46,4 +47,5 @@ export async function registrarModuloSeguridad(
   registrarCerrarSesionEnTodos(app, { db: dependencias.db, seguridad: contratos.seguridad });
   registrarConsultarSesion(app, { seguridad: contratos.seguridad });
   registrarGestionarUsuarios(app, { db: dependencias.db, seguridad: contratos.seguridad });
+  registrarCambiarContrasenaPropia(app, { ...dependencias, seguridad: contratos.seguridad });
 }

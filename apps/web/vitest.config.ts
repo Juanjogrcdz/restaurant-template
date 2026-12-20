@@ -5,7 +5,7 @@ export default defineProject({
     name: 'web',
     // jsdom simula el navegador: document, localStorage, CSS variables...
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'despliegue/**/*.test.ts'],
     setupFiles: ['src/shared/pruebas/preparar-pruebas.ts'],
   },
 });

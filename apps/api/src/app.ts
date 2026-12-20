@@ -11,6 +11,7 @@ import { crearSeguridadContract } from './modules/seguridad/contracts/seguridad-
 import { env } from './shared/config/env';
 import type { Dependencias } from './shared/dependencias';
 import { ErrorDeAplicacion, registrarManejoDeErrores } from './shared/http/errores';
+import { aplicarIpDelProxy, type ProxyConSecreto } from './shared/http/ip-desde-proxy';
 import { registrarRutaSalud } from './shared/http/ruta-salud';
 import { serializarSolicitud } from './shared/http/serializar-solicitud';
 import { serializarError } from './shared/http/serializar-error';
@@ -24,6 +25,8 @@ interface OpcionesApp {
    * proxies (false = ninguno). Ver shared/config/env.ts.
    */
   confiarEnProxy?: false | string;
+  /** Opcional: por defecto, PROXY_SECRETO y PROXY_ENCABEZADO_IP del entorno (ADR-23). */
+  proxyConSecreto?: ProxyConSecreto;
   /**
    * Opcional, para pruebas: los logs de nivel error se escriben aquí (en vez
    * de la consola) para poder revisar QUÉ se registra.
@@ -52,6 +55,7 @@ export async function construirApp({
   db,
   reloj = () => new Date(),
   confiarEnProxy = env.TRUST_PROXY,
+  proxyConSecreto = { secreto: env.PROXY_SECRETO, encabezadoIp: env.PROXY_ENCABEZADO_IP },
   destinoDeLogs,
   nivelDeLogs = 'error',
   alRegistrarRuta,
@@ -61,6 +65,13 @@ export async function construirApp({
   const app = Fastify({
     // Detrás de un proxy, request.ip sale de X-Forwarded-For (la IP del visitante)
     trustProxy: confiarEnProxy,
+    // rewriteUrl es lo PRIMERO que Fastify ejecuta con cada petición (antes de
+    // enrutarla y de escribir el log). Se usa para fijar la IP real del
+    // visitante detrás de Vercel (ADR-23); la URL se devuelve sin cambios.
+    rewriteUrl: (peticion) => {
+      aplicarIpDelProxy(peticion.headers, proxyConSecreto);
+      return peticion.url ?? '/';
+    },
     logger: {
       // Los errores se registran SIN datos personales (ver serializar-error.ts)
       // ...y las peticiones, sin la query de la URL (ver serializar-solicitud.ts)
