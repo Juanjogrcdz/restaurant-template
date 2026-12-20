@@ -24,7 +24,6 @@ interface ServicioRender {
   plan: string;
   dockerfilePath: string;
   dockerContext: string;
-  dockerCommand: string;
   healthCheckPath: string;
   autoDeployTrigger: string;
   buildFilter: { paths: string[]; ignoredPaths?: string[] };
@@ -53,11 +52,18 @@ describe('render.yaml', () => {
     expect(api!.dockerContext).toBe('.');
   });
 
-  it('arranca migrando y SOLO si las migraciones salen bien, con el mismo servidor que el Dockerfile', () => {
+  it('arranca con el CMD de la imagen: migra y SOLO si sale bien, el servidor', () => {
+    // Sin dockerCommand: el campo de Render no interpreta comillas como una
+    // terminal y el primer despliegue real falló ("not found", estado 127)
+    expect(api).not.toHaveProperty('dockerCommand');
     const dockerfile = readFileSync(raiz('apps/api/Dockerfile'), 'utf8');
-    const servidor = 'node --enable-source-maps dist/server.js';
-    expect(dockerfile).toContain('CMD ["node", "--enable-source-maps", "dist/server.js"]');
-    expect(api!.dockerCommand).toBe(`/bin/sh -c "node dist/migrar.js && exec ${servidor}"`);
+    const lineaCmd = dockerfile.split('\n').find((linea) => linea.startsWith('CMD '));
+    // Forma "exec" (JSON): Docker no la pasa por un shell, cada elemento es un argumento
+    expect(JSON.parse(lineaCmd!.slice(4))).toEqual([
+      '/bin/sh',
+      '-c',
+      'node dist/migrar.js && exec node --enable-source-maps dist/server.js',
+    ]);
     // Los dos archivos los produce el build (tsup)
     const tsup = readFileSync(raiz('apps/api/tsup.config.ts'), 'utf8');
     expect(tsup).toContain("server: 'src/server.ts'");
