@@ -60,8 +60,14 @@ services:
       # todos los visitantes se veían como 127.0.0.1 y compartían un cupo.
       - key: TRUST_PROXY
         value: loopback,uniquelocal
+      # Logs del primer despliegue: Vercel NO reenvía x-real-ip a un destino
+      # externo, pero sí x-vercel-forwarded-for con la IP del visitante.
       - key: PROXY_ENCABEZADO_IP
-        value: x-real-ip
+        value: x-vercel-forwarded-for
+      # Render está detrás de Cloudflare: cf-connecting-ip trae la IP real de
+      # quien llama directo (Cloudflare rechaza con 403 a quien lo inventa).
+      - key: PLATAFORMA_ENCABEZADO_IP
+        value: cf-connecting-ip
       # La dirección pública de la web en Vercel (ej. https://mi-restaurante.vercel.app)
       - key: CORS_ORIGINS
         sync: false

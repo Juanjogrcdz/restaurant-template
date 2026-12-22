@@ -196,7 +196,7 @@ describe('IP detrás de Vercel (proxy con secreto)', () => {
     remoteAddress: '10.0.0.1',
     headers: {
       'x-forwarded-for': `${ip}, ${IP_DE_VERCEL}`,
-      'x-real-ip': ip,
+      'x-vercel-forwarded-for': ip,
       ...(pulsera !== null && { 'x-proxy-secreto': pulsera }),
     },
   });
@@ -209,7 +209,7 @@ describe('IP detrás de Vercel (proxy con secreto)', () => {
     const vercel = await construirApp({
       db,
       confiarEnProxy: 'uniquelocal',
-      proxyConSecreto: { secreto, encabezadoIp: 'x-real-ip' },
+      proxyConSecreto: { secreto, encabezadoIp: 'x-vercel-forwarded-for' },
       ...extra,
     });
     try {

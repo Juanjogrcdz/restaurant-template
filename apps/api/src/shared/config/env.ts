@@ -91,13 +91,11 @@ export const esquemaEnv = z.preprocess(
         )
         .transform((valor) => (valor === 'false' ? (false as const) : valor)),
 
-      // --- Proxy con secreto (Vercel, ADR-23) ---
-      // Detrás del proxy de Vercel, la API recibe la conexión desde IPs de
-      // Vercel que cambian y no se pueden listar en TRUST_PROXY. Vercel agrega
-      // a cada petición reenviada el encabezado x-proxy-secreto con este valor
-      // y la IP real del visitante en PROXY_ENCABEZADO_IP. La API solo le cree
-      // esa IP si el secreto coincide: quien llame directo a la API no lo
-      // conoce. Vacío = desactivado (local, Docker con nginx).
+      // --- IP del visitante en producción (ADR-23, ver ip-desde-proxy.ts) ---
+      // Vercel agrega a cada petición reenviada el encabezado x-proxy-secreto
+      // con este valor y la IP real del visitante en PROXY_ENCABEZADO_IP. La
+      // API solo le cree esa IP si el secreto coincide: quien llame directo a
+      // la API no lo conoce. Vacío = desactivado (local, Docker con nginx).
       PROXY_SECRETO: z
         .string()
         .trim()
@@ -109,8 +107,20 @@ export const esquemaEnv = z.preprocess(
         .string()
         .trim()
         .toLowerCase()
-        .default('x-real-ip')
+        .default('x-vercel-forwarded-for')
         .refine((valor) => /^[a-z0-9-]+$/.test(valor), {
+          message: 'Nombre de encabezado inválido',
+        }),
+      // Para quien llama DIRECTO a la API: el encabezado donde la plataforma
+      // anota la IP de quien conecta (Render, detrás de Cloudflare:
+      // cf-connecting-ip). Vacío = no hay (local, Docker): solo si la
+      // plataforma lo escribe siempre y el visitante no puede inventarlo.
+      PLATAFORMA_ENCABEZADO_IP: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .default('')
+        .refine((valor) => /^[a-z0-9-]*$/.test(valor), {
           message: 'Nombre de encabezado inválido',
         }),
 

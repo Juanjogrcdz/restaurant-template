@@ -115,6 +115,8 @@ describe('render.yaml', () => {
       NODE_ENV: 'production',
       API_PORT: 10000,
       TRUST_PROXY: 'loopback,uniquelocal',
+      PROXY_ENCABEZADO_IP: 'x-vercel-forwarded-for',
+      PLATAFORMA_ENCABEZADO_IP: 'cf-connecting-ip',
     });
     // Sin errores de tipeo: cada variable del archivo la conoce la API
     // (Zod descarta las desconocidas al validar)
@@ -126,15 +128,18 @@ describe('render.yaml', () => {
 
 // ─── La IP del visitante en Render ───────────────────────────────────────────
 //
-// Visto en los logs del primer despliegue: el proxy de Render le entrega cada
-// petición a la API desde 127.0.0.1 (dentro del mismo contenedor) y el chequeo
-// de salud llega desde su red privada (10.x). Con TRUST_PROXY=uniquelocal la
-// API no confiaba en 127.0.0.1 y TODOS los visitantes eran "127.0.0.1": un
-// solo cupo de 5 intentos de login para todo el mundo.
+// Los encabezados son copia de los que llegaron de verdad a la API (registro
+// de diagnóstico del despliegue). El camino es:
+//   visitante → [Vercel] → Cloudflare → balanceador → proxy local 127.0.0.1 → API
+// Dos errores encontrados así:
+//   1. Con TRUST_PROXY=uniquelocal, todos los visitantes eran "127.0.0.1".
+//   2. Confiando en el proxy local, todos eran IPs de Cloudflare (una distinta
+//      en cada petición), y Vercel no reenvía x-real-ip. En ambos casos el
+//      límite de intentos de login no protegía a nadie.
 
 describe('render.yaml: la API ve la IP real de cada visitante', () => {
   const SECRETO = 'pulsera-de-prueba-con-mas-de-32-caracteres';
-  const PROXY_DE_RENDER = '127.0.0.1';
+  const PROXY_LOCAL = '127.0.0.1';
 
   /** Hace una petición con la configuración de render.yaml y devuelve la IP que registró el log. */
   async function ipRegistrada(peticion: {
@@ -145,7 +150,11 @@ describe('render.yaml: la API ve la IP real de cada visitante', () => {
     const app = await construirApp({
       db,
       confiarEnProxy: variable('TRUST_PROXY')!.value!,
-      proxyConSecreto: { secreto: SECRETO, encabezadoIp: variable('PROXY_ENCABEZADO_IP')!.value! },
+      proxyConSecreto: {
+        secreto: SECRETO,
+        encabezadoIp: variable('PROXY_ENCABEZADO_IP')!.value!,
+        encabezadoPlataforma: variable('PLATAFORMA_ENCABEZADO_IP')!.value!,
+      },
       destinoDeLogs: { write: (linea) => void lineas.push(linea) },
       nivelDeLogs: 'info',
     });
@@ -153,7 +162,7 @@ describe('render.yaml: la API ve la IP real de cada visitante', () => {
       await app.inject({
         method: 'GET',
         url: '/api/v1/salud',
-        remoteAddress: PROXY_DE_RENDER,
+        remoteAddress: PROXY_LOCAL,
         ...peticion,
       });
     } finally {
@@ -162,35 +171,41 @@ describe('render.yaml: la API ve la IP real de cada visitante', () => {
     return /"remoteAddress":"([^"]+)"/.exec(lineas.join(''))?.[1];
   }
 
-  it('directo a Render: la IP que agregó el proxy, no 127.0.0.1', async () => {
-    expect(await ipRegistrada({ headers: { 'x-forwarded-for': '198.51.100.7' } })).toBe(
-      '198.51.100.7',
-    );
-  });
-
-  it('directo a Render: inventar X-Forwarded-For no sirve (el proxy agrega la real al final)', async () => {
-    const ip = await ipRegistrada({
-      headers: { 'x-forwarded-for': '203.0.113.66, 198.51.100.7' },
-    });
-    expect(ip).toBe('198.51.100.7');
-  });
-
-  it('por Vercel (con la pulsera): la IP del visitante, no la de Vercel', async () => {
+  it('por Vercel (con la pulsera): la IP del visitante, ni la de Vercel ni la de Cloudflare', async () => {
     const ip = await ipRegistrada({
       headers: {
-        'x-forwarded-for': '198.51.100.8, 76.76.21.21',
-        'x-real-ip': '198.51.100.8',
+        'x-forwarded-for': '179.33.228.140,32.201.83.199, 172.70.38.199, 10.27.193.183',
+        'x-vercel-forwarded-for': '179.33.228.140',
+        'cf-connecting-ip': '32.201.83.199',
         'x-proxy-secreto': SECRETO,
       },
     });
-    expect(ip).toBe('198.51.100.8');
+    expect(ip).toBe('179.33.228.140');
   });
 
-  it('una IP pública que conecta directo no puede inventar su IP', async () => {
+  it('directo a Render: la IP que anotó Cloudflare, no la inventada ni la de Cloudflare', async () => {
     const ip = await ipRegistrada({
-      remoteAddress: '203.0.113.200',
-      headers: { 'x-forwarded-for': '198.51.100.7' },
+      headers: {
+        'x-forwarded-for': '203.0.113.66,160.79.106.104, 104.22.104.198, 10.31.16.61',
+        'cf-connecting-ip': '160.79.106.104',
+      },
     });
-    expect(ip).toBe('203.0.113.200');
+    expect(ip).toBe('160.79.106.104');
+  });
+
+  it('directo, inventando el dato de Vercel sin la pulsera: no cuenta', async () => {
+    const ip = await ipRegistrada({
+      headers: {
+        'x-forwarded-for': '160.79.106.93, 172.70.35.153, 10.27.193.183',
+        'x-vercel-forwarded-for': '203.0.113.99',
+        'cf-connecting-ip': '160.79.106.93',
+        'x-proxy-secreto': 'pulsera-falsa-con-mas-de-32-caracteres-xx',
+      },
+    });
+    expect(ip).toBe('160.79.106.93');
+  });
+
+  it('el chequeo de salud de Render (red interna, sin encabezados) se ve como tal', async () => {
+    expect(await ipRegistrada({ remoteAddress: '10.235.27.161' })).toBe('10.235.27.161');
   });
 });

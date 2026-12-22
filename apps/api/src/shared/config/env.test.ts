@@ -66,13 +66,24 @@ describe('Variables de entorno: proxy con secreto (Vercel, ADR-23)', () => {
     expect(esquemaEnv.safeParse({ ...minimas, PROXY_SECRETO: 'x'.repeat(32) }).success).toBe(true);
   });
 
-  it('el encabezado de la IP es x-real-ip por defecto y solo admite nombres válidos', () => {
-    expect(esquemaEnv.parse(minimas).PROXY_ENCABEZADO_IP).toBe('x-real-ip');
+  it('el encabezado de la IP es x-vercel-forwarded-for por defecto y solo admite nombres válidos', () => {
+    expect(esquemaEnv.parse(minimas).PROXY_ENCABEZADO_IP).toBe('x-vercel-forwarded-for');
     expect(
       esquemaEnv.parse({ ...minimas, PROXY_ENCABEZADO_IP: 'X-Forwarded-For' }).PROXY_ENCABEZADO_IP,
     ).toBe('x-forwarded-for');
     expect(esquemaEnv.safeParse({ ...minimas, PROXY_ENCABEZADO_IP: 'x real ip' }).success).toBe(
       false,
     );
+  });
+
+  it('el encabezado de la plataforma viene apagado: en local cualquiera podría inventarlo', () => {
+    expect(esquemaEnv.parse(minimas).PLATAFORMA_ENCABEZADO_IP).toBe('');
+    expect(
+      esquemaEnv.parse({ ...minimas, PLATAFORMA_ENCABEZADO_IP: 'CF-Connecting-IP' })
+        .PLATAFORMA_ENCABEZADO_IP,
+    ).toBe('cf-connecting-ip');
+    expect(
+      esquemaEnv.safeParse({ ...minimas, PLATAFORMA_ENCABEZADO_IP: 'cf connecting ip' }).success,
+    ).toBe(false);
   });
 });
