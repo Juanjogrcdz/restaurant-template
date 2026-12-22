@@ -39,7 +39,7 @@ export function SeccionHorarios({ perfil }: { perfil: PerfilRestaurante | undefi
                 {NOMBRES_DIAS[turno.diaSemana]}
                 {esHoy && <span className="sr-only"> (hoy)</span>}
               </dt>
-              <dd className={turno.cerrado ? 'text-stone-400' : ''}>{describirTurno(turno)}</dd>
+              <dd className={turno.cerrado ? 'text-stone-500' : ''}>{describirTurno(turno)}</dd>
             </div>
           );
         })}
