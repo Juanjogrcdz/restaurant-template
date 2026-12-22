@@ -69,6 +69,28 @@ export async function construirApp({
     // enrutarla y de escribir el log). Se usa para fijar la IP real del
     // visitante detrás de Vercel (ADR-23); la URL se devuelve sin cambios.
     rewriteUrl: (peticion) => {
+      // TEMPORAL (diagnóstico en Render, se quita antes del PR): qué encabezados
+      // de IP llegan de verdad. Nunca escribe el secreto, solo si es válido.
+      if (process.env.DIAGNOSTICO_IP === '1' && !peticion.url?.startsWith('/api/v1/salud')) {
+        const h = peticion.headers;
+        const copia = { ...h };
+        aplicarIpDelProxy(copia, proxyConSecreto);
+        process.stdout.write(
+          JSON.stringify({
+            msg: 'DIAGNOSTICO_IP',
+            url: peticion.url?.split('?')[0],
+            socket: peticion.socket.remoteAddress,
+            'x-forwarded-for': h['x-forwarded-for'],
+            'x-real-ip': h['x-real-ip'],
+            'cf-connecting-ip': h['cf-connecting-ip'],
+            'true-client-ip': h['true-client-ip'],
+            'x-vercel-forwarded-for': h['x-vercel-forwarded-for'],
+            forwarded: h.forwarded,
+            pulseraPresente: typeof h['x-proxy-secreto'] === 'string',
+            pulseraValida: copia['x-forwarded-for'] !== h['x-forwarded-for'],
+          }) + '\n',
+        );
+      }
       aplicarIpDelProxy(peticion.headers, proxyConSecreto);
       return peticion.url ?? '/';
     },
