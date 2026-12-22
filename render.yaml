@@ -54,10 +54,12 @@ services:
         value: production
       - key: LOG_LEVEL
         value: info
-      # El balanceador de Render se conecta desde su red privada. A confirmar
-      # con los logs del primer despliegue (README → "Verificar la IP real").
+      # Confirmado en los logs del primer despliegue: el proxy de Render le
+      # entrega las peticiones a la API desde 127.0.0.1 (loopback) y el chequeo
+      # de salud llega desde su red privada (uniquelocal). Con solo uniquelocal,
+      # todos los visitantes se veían como 127.0.0.1 y compartían un cupo.
       - key: TRUST_PROXY
-        value: uniquelocal
+        value: loopback,uniquelocal
       - key: PROXY_ENCABEZADO_IP
         value: x-real-ip
       # La dirección pública de la web en Vercel (ej. https://mi-restaurante.vercel.app)

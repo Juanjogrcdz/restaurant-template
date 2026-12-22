@@ -114,12 +114,83 @@ describe('render.yaml', () => {
     expect(resultado.data).toMatchObject({
       NODE_ENV: 'production',
       API_PORT: 10000,
-      TRUST_PROXY: 'uniquelocal',
+      TRUST_PROXY: 'loopback,uniquelocal',
     });
     // Sin errores de tipeo: cada variable del archivo la conoce la API
     // (Zod descarta las desconocidas al validar)
     for (const { key } of api!.envVars) {
       expect(Object.keys(resultado.data ?? {}), key).toContain(key);
     }
+  });
+});
+
+// ─── La IP del visitante en Render ───────────────────────────────────────────
+//
+// Visto en los logs del primer despliegue: el proxy de Render le entrega cada
+// petición a la API desde 127.0.0.1 (dentro del mismo contenedor) y el chequeo
+// de salud llega desde su red privada (10.x). Con TRUST_PROXY=uniquelocal la
+// API no confiaba en 127.0.0.1 y TODOS los visitantes eran "127.0.0.1": un
+// solo cupo de 5 intentos de login para todo el mundo.
+
+describe('render.yaml: la API ve la IP real de cada visitante', () => {
+  const SECRETO = 'pulsera-de-prueba-con-mas-de-32-caracteres';
+  const PROXY_DE_RENDER = '127.0.0.1';
+
+  /** Hace una petición con la configuración de render.yaml y devuelve la IP que registró el log. */
+  async function ipRegistrada(peticion: {
+    remoteAddress?: string;
+    headers?: Record<string, string>;
+  }): Promise<string | undefined> {
+    const lineas: string[] = [];
+    const app = await construirApp({
+      db,
+      confiarEnProxy: variable('TRUST_PROXY')!.value!,
+      proxyConSecreto: { secreto: SECRETO, encabezadoIp: variable('PROXY_ENCABEZADO_IP')!.value! },
+      destinoDeLogs: { write: (linea) => void lineas.push(linea) },
+      nivelDeLogs: 'info',
+    });
+    try {
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/salud',
+        remoteAddress: PROXY_DE_RENDER,
+        ...peticion,
+      });
+    } finally {
+      await app.close();
+    }
+    return /"remoteAddress":"([^"]+)"/.exec(lineas.join(''))?.[1];
+  }
+
+  it('directo a Render: la IP que agregó el proxy, no 127.0.0.1', async () => {
+    expect(await ipRegistrada({ headers: { 'x-forwarded-for': '198.51.100.7' } })).toBe(
+      '198.51.100.7',
+    );
+  });
+
+  it('directo a Render: inventar X-Forwarded-For no sirve (el proxy agrega la real al final)', async () => {
+    const ip = await ipRegistrada({
+      headers: { 'x-forwarded-for': '203.0.113.66, 198.51.100.7' },
+    });
+    expect(ip).toBe('198.51.100.7');
+  });
+
+  it('por Vercel (con la pulsera): la IP del visitante, no la de Vercel', async () => {
+    const ip = await ipRegistrada({
+      headers: {
+        'x-forwarded-for': '198.51.100.8, 76.76.21.21',
+        'x-real-ip': '198.51.100.8',
+        'x-proxy-secreto': SECRETO,
+      },
+    });
+    expect(ip).toBe('198.51.100.8');
+  });
+
+  it('una IP pública que conecta directo no puede inventar su IP', async () => {
+    const ip = await ipRegistrada({
+      remoteAddress: '203.0.113.200',
+      headers: { 'x-forwarded-for': '198.51.100.7' },
+    });
+    expect(ip).toBe('203.0.113.200');
   });
 });
