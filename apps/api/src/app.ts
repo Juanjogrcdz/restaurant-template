@@ -25,7 +25,7 @@ interface OpcionesApp {
    * proxies (false = ninguno). Ver shared/config/env.ts.
    */
   confiarEnProxy?: false | string;
-  /** Opcional: por defecto, PROXY_SECRETO y PROXY_ENCABEZADO_IP del entorno (ADR-23). */
+  /** Opcional: por defecto, PROXY_SECRETO, PROXY_ENCABEZADO_IP y PLATAFORMA_ENCABEZADO_IP del entorno (ADR-23). */
   proxyConSecreto?: ProxyConSecreto;
   /**
    * Opcional, para pruebas: los logs de nivel error se escriben aquí (en vez
@@ -55,7 +55,11 @@ export async function construirApp({
   db,
   reloj = () => new Date(),
   confiarEnProxy = env.TRUST_PROXY,
-  proxyConSecreto = { secreto: env.PROXY_SECRETO, encabezadoIp: env.PROXY_ENCABEZADO_IP },
+  proxyConSecreto = {
+    secreto: env.PROXY_SECRETO,
+    encabezadoIp: env.PROXY_ENCABEZADO_IP,
+    encabezadoPlataforma: env.PLATAFORMA_ENCABEZADO_IP,
+  },
   destinoDeLogs,
   nivelDeLogs = 'error',
   alRegistrarRuta,

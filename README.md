@@ -289,7 +289,7 @@ Los siguientes despliegues son automáticos con cada push a `main`, **solo si el
 ### 4. Verificar
 
 - Abre la tienda y el panel (`/admin`), inicia sesión y **cambia la contraseña** desde "Cambiar mi contraseña".
-- **IP real:** en los logs de Render, la línea `incoming request` del login debe mostrar **tu** IP en `remoteAddress`, no una de Vercel. Si muestra otra, ajusta `TRUST_PROXY` a la red desde la que se conecta el balanceador de Render.
+- **IP real:** en los logs de Render, la línea `incoming request` del login debe mostrar **tu** IP pública en `remoteAddress`: ni `127.0.0.1` (el proxy local de Render), ni una de Vercel, ni una de Cloudflare (`104.x`, `172.64–71.x`). La API la toma de `x-vercel-forwarded-for` (por Vercel, con la pulsera) o de `cf-connecting-ip` (directo); ver ADR-23.
 - **Primera visita del día:** el plan gratuito de Render duerme la API tras 15 minutos sin visitas y tarda cerca de un minuto en despertar. La web muestra esqueletos de carga mientras tanto.
 
 ---
