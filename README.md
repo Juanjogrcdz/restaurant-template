@@ -11,6 +11,7 @@ Plantilla web **white-label** para restaurantes: menú en línea, pedidos que se
 |---|---|
 | [`docs/ESPECIFICACION.md`](docs/ESPECIFICACION.md) | La fuente de verdad: modelo de datos, slices, permisos y las 23 decisiones de arquitectura (ADR) |
 | [`docs/TECNOLOGIAS.md`](docs/TECNOLOGIAS.md) | Qué tecnologías se usan y por qué |
+| [`docs/MANUAL_USUARIO.md`](docs/MANUAL_USUARIO.md) | Cómo se usa: hacer un pedido (clientes) y el panel de administración (dueño) |
 
 ---
 
