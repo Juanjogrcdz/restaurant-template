@@ -157,7 +157,7 @@ function EstadoActual({ pedido }: { pedido: PedidoPublico }) {
               <li
                 key={paso}
                 aria-current={indice === pasoActual ? 'step' : undefined}
-                className={hecho ? 'font-semibold text-stone-900' : 'text-stone-400'}
+                className={hecho ? 'font-semibold text-stone-900' : 'text-stone-500'}
               >
                 <span
                   aria-hidden="true"

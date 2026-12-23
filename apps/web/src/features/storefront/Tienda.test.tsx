@@ -108,6 +108,23 @@ describe('Menú', () => {
     expect(screen.getAllByText('Agotado')).toHaveLength(1);
   });
 
+  it('un plato agotado se apaga sin perder contraste: solo la imagen, nunca el texto', async () => {
+    // Auditoría en producción (axe): con la tarjeta entera semitransparente,
+    // "Agotado" y la descripción quedaban por debajo del contraste WCAG AA
+    simularApi();
+    renderizarConProveedores(<Tienda />);
+
+    const tarjeta = (await screen.findByText('Agotado')).closest('article')!;
+    const semitransparentes = [tarjeta, ...tarjeta.querySelectorAll('*')].filter((elemento) =>
+      /(^|\s)opacity-/.test(elemento.getAttribute('class') ?? ''),
+    );
+
+    // Solo la imagen (o la inicial que la reemplaza), que es decorativa
+    expect(semitransparentes).toHaveLength(1);
+    expect(semitransparentes[0]).not.toHaveTextContent(/[a-z]{2,}/i);
+    expect(semitransparentes[0]).not.toContainElement(screen.getByText('Agotado'));
+  });
+
   it('filtra por etiqueta al tocar un botón y lo marca como presionado', async () => {
     const usuario = userEvent.setup();
     const { fetchFalso } = simularApi();

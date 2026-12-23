@@ -114,7 +114,7 @@ export function PanelCarrito({
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p
-                            className={`font-semibold ${linea.disponible ? '' : 'text-stone-400'}`}
+                            className={`font-semibold ${linea.disponible ? '' : 'text-stone-500'}`}
                           >
                             {linea.nombre}
                           </p>

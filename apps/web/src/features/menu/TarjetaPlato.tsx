@@ -7,10 +7,15 @@ export function TarjetaPlato({ plato, moneda }: { plato: PlatoPublico; moneda: M
   const carrito = useCarrito();
   const cantidad = cantidadDe(carrito.lineas, plato.id);
 
+  // Agotado: se apaga solo la imagen (decorativa). Bajar la opacidad de toda
+  // la tarjeta dejaba el texto, incluida la etiqueta "Agotado", por debajo
+  // del contraste mínimo de WCAG (auditoría en producción, Fase 4).
+  const apagada = plato.disponible ? '' : 'opacity-50 grayscale';
+
   return (
     <article
-      className={`flex gap-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm ${
-        plato.disponible ? '' : 'opacity-60'
+      className={`flex gap-4 rounded-xl border border-stone-200 p-4 shadow-sm ${
+        plato.disponible ? 'bg-white' : 'bg-stone-50'
       }`}
     >
       {plato.imagenUrl ? (
@@ -18,13 +23,13 @@ export function TarjetaPlato({ plato, moneda }: { plato: PlatoPublico; moneda: M
           src={plato.imagenUrl}
           alt=""
           loading="lazy"
-          className="size-20 shrink-0 rounded-lg object-cover"
+          className={`size-20 shrink-0 rounded-lg object-cover ${apagada}`}
         />
       ) : (
         // Sin foto: la inicial del plato sobre el color de marca
         <div
           aria-hidden="true"
-          className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-primario/15 text-2xl font-bold text-primario"
+          className={`flex size-20 shrink-0 items-center justify-center rounded-lg bg-primario/15 text-2xl font-bold text-primario ${apagada}`}
         >
           {plato.nombre.charAt(0)}
         </div>
