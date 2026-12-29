@@ -30,6 +30,7 @@ Aplicación web **White-Label (Single-Tenant Configurable)** para restaurantes, 
 
 ### 1.3 Alcance V1 vs. V2
 - **V1 (actual):** información institucional, horarios, menú filtrable, carrito en navegador, pedidos con código corto + WhatsApp, consulta pública de estado y panel administrativo protegido.
+- **App de gestión interna (en planeación):** salón en tiempo real, uniones de mesas y reservas, como APK. Se especifica aparte en [`ESPECIFICACION_APP.md`](ESPECIFICACION_APP.md) (módulo `mesas`, slices #14–#20, ADR 24–29).
 - **V2 (NO implementar):** cuentas de clientes, autenticación de comensales, gustos/alergias y recomendaciones por etiquetas e historial. En V1 solo existen los ganchos: `pedidos.cliente_id` (nullable) y `etiquetas`.
 
 ---
