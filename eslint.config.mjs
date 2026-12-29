@@ -17,7 +17,7 @@ import tseslint from 'typescript-eslint';
  * disciplina de cada desarrollador: si alguien la rompe, el lint falla en CI.
  * A esto se le llama "fitness function" de arquitectura.
  */
-const MODULOS = ['restaurante', 'catalogo', 'pedidos', 'seguridad'];
+const MODULOS = ['restaurante', 'catalogo', 'pedidos', 'seguridad', 'mesas'];
 
 const reglasDeFrontera = MODULOS.map((modulo) => {
   const otros = MODULOS.filter((m) => m !== modulo).join('|');

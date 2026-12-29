@@ -29,6 +29,13 @@
       "when": 1797610021294,
       "tag": "0003_indice_lista_pedidos",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798562697369,
+      "tag": "0004_modulo_mesas",
+      "breakpoints": true
     }
   ]
 }

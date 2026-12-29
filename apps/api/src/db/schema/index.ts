@@ -7,6 +7,7 @@
  * índice ni el esquema de otro módulo.
  */
 export * from './catalogo';
+export * from './mesas';
 export * from './pedidos';
 export * from './restaurante';
 export * from './seguridad';

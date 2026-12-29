@@ -2,7 +2,7 @@
 
 > Complementa a [`ESPECIFICACION.md`](ESPECIFICACION.md), que sigue siendo la fuente de verdad del sistema. Todo lo que allí se exige (módulos aislados, sin FK entre módulos, `TIMESTAMPTZ`, `CHECK` además de Zod, JSON en camelCase, pruebas de integración por slice, concurrencia explícita) **aplica igual aquí**. Este documento solo agrega lo nuevo: el módulo `mesas`, los slices #14–#20 y los ADR 24–29.
 >
-> **Estado:** planeación aprobada por el Arquitecto; sin código todavía.
+> **Estado:** fase 2 construida (tablas `mesas` y `uniones`, slices #14–#17). Las reservas (`reservas`, `reserva_mesas`) llegan en la fase 3.
 
 ## 1. Propósito y alcance
 
@@ -59,7 +59,7 @@ Un módulo nuevo, dueño exclusivo de sus 4 tablas. No consulta tablas de otros 
 | activa | BOOLEAN NOT NULL DEFAULT TRUE — una mesa retirada no se borra: se desactiva (como los usuarios, ADR-19) |
 | creado_en | TIMESTAMPTZ NOT NULL DEFAULT NOW() |
 
-`CHECK (union_id IS NULL OR estado = 'LIBRE')`: una mesa unida guarda `LIBRE` como valor neutro, porque su estado real es el de la unión. Así, al separarla, ya queda libre.
+`CHECK (union_id IS NULL OR estado = 'LIBRE')`: una mesa unida guarda `LIBRE` como valor neutro, porque su estado real es el de la unión. Así, al separarla, ya queda libre. Y `CHECK (activa OR union_id IS NULL)`: una mesa retirada no puede seguir unida.
 
 **`uniones`**
 | Columna | Tipo |
@@ -151,10 +151,10 @@ Las rutas usan el límite por usuario del panel (ADR-22). Toda escritura avisa a
 
 | # | Módulo | Slice | Acceso | Responsabilidad y reglas |
 |---|---|---|---|---|
-| 14 | mesas | gestionar-mesas | ADMIN `GET/POST /api/v1/admin/mesas`, `PUT /api/v1/admin/mesas/:id` | Crear (apodo único sin distinguir mayúsculas → `409 APODO_EN_USO`), editar apodo y capacidad, reordenar, desactivar o reactivar (§2.4, regla 5). |
+| 14 | mesas | gestionar-mesas | ADMIN `GET/POST /api/v1/admin/mesas`, `PUT /api/v1/admin/mesas/:id` | Crear (apodo único sin distinguir mayúsculas → `409 APODO_EN_USO`), editar apodo y capacidad, reordenar (`PUT /api/v1/admin/mesas/orden`, con todas las mesas), desactivar o reactivar. Retirar una mesa unida, ocupada o reservada → `409 MESA_EN_USO` (§2.4, regla 5). |
 | 15 | mesas | ver-salon | ADMIN, OPERADOR `GET /api/v1/admin/salon` | "Foto" del salón: unidades de servicio (mesas sueltas y uniones con nombre, capacidad y estado) en `orden_visual`, y las reservas `PENDIENTE` de hoy. Es lo que la app vuelve a pedir cuando llega un aviso en vivo. |
 | 16 | mesas | cambiar-estado-unidad | ADMIN, OPERADOR `PATCH /api/v1/admin/mesas/:id/estado`, `PATCH /api/v1/admin/uniones/:id/estado` | `{ desde, estado }` con la máquina de §2.3. Una mesa unida → `409 MESA_UNIDA` (se cambia su unión). |
-| 17 | mesas | unir-y-separar | ADMIN, OPERADOR `POST /api/v1/admin/uniones`, `DELETE /api/v1/admin/uniones/:id` | `{ mesaIds }` con las reglas de §2.4. Errores: `409 MESA_NO_DISPONIBLE`, `409 UNION_OCUPADA`. |
+| 17 | mesas | unir-y-separar | ADMIN, OPERADOR `POST /api/v1/admin/uniones`, `DELETE /api/v1/admin/uniones/:id` | `{ mesaIds }` con las reglas de §2.4. Errores: `409 MESA_NO_DISPONIBLE` (alguna no está suelta y libre), `404 MESA_NO_ENCONTRADA` (no existe o está retirada) y, al separar, `409 UNION_EN_USO` (la unión está ocupada o reservada). |
 | 18 | mesas | gestionar-reservas | ADMIN, OPERADOR `GET /api/v1/admin/reservas?dia=AAAA-MM-DD`, `POST`, `PUT /:id`, `PATCH /:id/estado`, `POST /:id/apartar` | Agenda por día (en la zona del restaurante), alta, edición, Llegó / No llegó / Cancelada y "Apartar mesas" (§2.5). Respuestas con `advertencias`. |
 | 19 | mesas | salon-en-vivo | ADMIN, OPERADOR `GET /api/v1/admin/salon/eventos` | Canal **SSE** (ADR-24). Envía `evento: salon` con un número de versión cada vez que algo cambia, y un latido cada 25 s. |
 | 20 | seguridad | iniciar-sesion-movil | Público `POST /api/v1/auth/login-movil` | Igual que #11 (mismas validaciones, mismo límite de 5 intentos por IP, misma cuenta desactivada → `403`), pero responde `{ token, venceEn }` en el cuerpo en vez de una cookie (ADR-26). |

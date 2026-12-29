@@ -38,6 +38,16 @@ const PERMISOS: Record<string, 'PUBLICA' | 'SOLO_ADMIN' | 'ADMIN_Y_OPERADOR'> = 
   'PUT /api/v1/admin/usuarios/:id/contrasena': 'SOLO_ADMIN',
   'PATCH /api/v1/admin/pedidos/:id/estado': 'ADMIN_Y_OPERADOR',
   'GET /api/v1/admin/pedidos': 'ADMIN_Y_OPERADOR',
+  // App v1: salón (docs/ESPECIFICACION_APP.md §2.6)
+  'GET /api/v1/admin/mesas': 'SOLO_ADMIN',
+  'POST /api/v1/admin/mesas': 'SOLO_ADMIN',
+  'PUT /api/v1/admin/mesas/orden': 'SOLO_ADMIN',
+  'PUT /api/v1/admin/mesas/:id': 'SOLO_ADMIN',
+  'GET /api/v1/admin/salon': 'ADMIN_Y_OPERADOR',
+  'PATCH /api/v1/admin/mesas/:id/estado': 'ADMIN_Y_OPERADOR',
+  'PATCH /api/v1/admin/uniones/:id/estado': 'ADMIN_Y_OPERADOR',
+  'POST /api/v1/admin/uniones': 'ADMIN_Y_OPERADOR',
+  'DELETE /api/v1/admin/uniones/:id': 'ADMIN_Y_OPERADOR',
 };
 
 let rutasDelPanel: { metodo: HTTPMethods; url: string }[] = [];
@@ -70,11 +80,17 @@ afterAll(async () => {
 
 /** URL de ejemplo para una ruta con parámetros. */
 async function urlDeEjemplo(url: string, tx: typeof db) {
-  return url
-    .replace('/platos/:id', `/platos/${await idDePlato(tx, 'Bandeja paisa')}`)
-    .replace('/categorias/:id', '/categorias/1')
-    .replace('/usuarios/:id', '/usuarios/00000000-0000-4000-8000-000000000000')
-    .replace('/pedidos/:id', '/pedidos/00000000-0000-4000-8000-000000000000');
+  return (
+    url
+      .replace('/platos/:id', `/platos/${await idDePlato(tx, 'Bandeja paisa')}`)
+      .replace('/categorias/:id', '/categorias/1')
+      .replace('/usuarios/:id', '/usuarios/00000000-0000-4000-8000-000000000000')
+      .replace('/pedidos/:id', '/pedidos/00000000-0000-4000-8000-000000000000')
+      .replace('/mesas/:id', '/mesas/1')
+      // DELETE no lleva cuerpo que validar: con el id 0 (inválido) la ruta
+      // responde 400 si el guardia la deja pasar, y no separa nada
+      .replace('/uniones/:id', '/uniones/0')
+  );
 }
 
 describe('Auditoría: rutas del panel', () => {

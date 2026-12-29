@@ -29,6 +29,8 @@ export interface DatosDemo {
     cerrado: boolean;
   }[];
   categorias: { nombre: string; ordenVisual: number; activa: boolean }[];
+  /** Salón de la App v1: apodo y capacidad, en el orden del salón. */
+  mesas: { apodo: string; capacidad: number }[];
   etiquetas: { nombre: string; slug: string }[];
   platos: {
     categoria: string;
@@ -191,5 +193,15 @@ export const datosDemo = {
       disponible: true,
       etiquetas: ['vegetariano'],
     },
+  ],
+  mesas: [
+    { apodo: 'M1', capacidad: 2 },
+    { apodo: 'M2', capacidad: 4 },
+    { apodo: 'M3', capacidad: 4 },
+    { apodo: 'M4', capacidad: 2 },
+    { apodo: 'M5', capacidad: 6 },
+    { apodo: 'Barra', capacidad: 1 },
+    { apodo: 'Terraza 1', capacidad: 4 },
+    { apodo: 'Terraza 2', capacidad: 2 },
   ],
 } satisfies DatosDemo;

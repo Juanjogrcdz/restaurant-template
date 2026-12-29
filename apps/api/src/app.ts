@@ -3,6 +3,7 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
 import { registrarModuloCatalogo } from './modules/catalogo';
 import { crearCatalogoContract } from './modules/catalogo/contracts/catalogo-contract';
+import { registrarModuloMesas } from './modules/mesas';
 import { registrarModuloPedidos } from './modules/pedidos';
 import { registrarModuloRestaurante } from './modules/restaurante';
 import { crearRestauranteContract } from './modules/restaurante/contracts/restaurante-contract';
@@ -155,6 +156,7 @@ export async function construirApp({
   registrarModuloRestaurante(app, dependencias, contratos);
   registrarModuloCatalogo(app, dependencias, contratos);
   registrarModuloPedidos(app, dependencias, contratos);
+  registrarModuloMesas(app, dependencias, contratos);
 
   return app;
 }

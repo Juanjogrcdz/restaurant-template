@@ -23,3 +23,14 @@ export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
 /** Roles del personal del restaurante. Ver matriz de permisos en §4.2. */
 export const ROLES_ADMIN = ['ADMIN', 'OPERADOR'] as const;
 export type RolAdmin = (typeof ROLES_ADMIN)[number];
+
+/**
+ * Estado de una UNIDAD DE SERVICIO del salón: una mesa suelta o una unión de
+ * mesas. Ver docs/ESPECIFICACION_APP.md §2.3.
+ */
+export const ESTADOS_MESA = ['LIBRE', 'OCUPADA', 'RESERVADA'] as const;
+export type EstadoMesa = (typeof ESTADOS_MESA)[number];
+
+/** Qué es una unidad de servicio del salón. */
+export const TIPOS_UNIDAD = ['MESA', 'UNION'] as const;
+export type TipoUnidad = (typeof TIPOS_UNIDAD)[number];
