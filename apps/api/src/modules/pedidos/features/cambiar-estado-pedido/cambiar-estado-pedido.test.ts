@@ -187,7 +187,7 @@ describe('PATCH /api/v1/admin/pedidos/:id/estado', () => {
 describe('Concurrencia', () => {
   // Sin transacción desechable: hacen falta conexiones reales. Se limpia al final.
   it('la caja cobra y la cocina cancela A LA VEZ: gana uno, el otro recibe PEDIDO_DESACTUALIZADO', async () => {
-    const email = 'concurrencia-pedido@prueba.test';
+    const email = 'pedido@carrera.test';
     const app = await construirApp({ db });
     let idPedido: string | undefined;
     try {

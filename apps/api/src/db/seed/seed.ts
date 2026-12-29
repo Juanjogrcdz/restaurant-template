@@ -19,6 +19,7 @@ import {
   configuracionRestaurante,
   etiquetas,
   horarios,
+  mesas,
   platoEtiquetas,
   platos,
   usuariosAdmin,
@@ -71,7 +72,8 @@ async function sembrar(): Promise<void> {
         detalle_pedidos, pedidos,
         plato_etiquetas, platos, etiquetas, categorias,
         horarios, configuracion_restaurante,
-        usuarios_admin
+        usuarios_admin,
+        mesas, uniones
       restart identity cascade
     `);
 
@@ -117,6 +119,11 @@ async function sembrar(): Promise<void> {
     );
     await tx.insert(platoEtiquetas).values(relaciones);
 
+    console.log('🪑 Mesas del salón...');
+    await tx
+      .insert(mesas)
+      .values(datosDemo.mesas.map((mesa, posicion) => ({ ...mesa, ordenVisual: posicion })));
+
     console.log('👤 Usuarios del panel...');
     await tx.insert(usuariosAdmin).values([
       { email: cred.SEED_ADMIN_EMAIL, passwordHash: hashAdmin, rol: 'ADMIN' },
@@ -126,7 +133,7 @@ async function sembrar(): Promise<void> {
     console.log(
       `✅ Seed completo: ${categoriasCreadas.length} categorías, ${platosCreados.length} platos, ` +
         `${etiquetasCreadas.length} etiquetas, ${relaciones.length} relaciones plato-etiqueta, ` +
-        `${datosDemo.horarios.length} horarios y 2 usuarios.`,
+        `${datosDemo.horarios.length} horarios, ${datosDemo.mesas.length} mesas y 2 usuarios.`,
     );
   });
 }

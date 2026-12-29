@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ESTADOS_PEDIDO, ROLES_ADMIN, TIPOS_ENTREGA } from './enums';
+import { ESTADOS_MESA, ESTADOS_PEDIDO, ROLES_ADMIN, TIPOS_ENTREGA, TIPOS_UNIDAD } from './enums';
 
 describe('enums compartidos', () => {
   it.each([
     ['ESTADOS_PEDIDO', ESTADOS_PEDIDO],
     ['TIPOS_ENTREGA', TIPOS_ENTREGA],
     ['ROLES_ADMIN', ROLES_ADMIN],
+    ['ESTADOS_MESA', ESTADOS_MESA],
+    ['TIPOS_UNIDAD', TIPOS_UNIDAD],
   ])('%s no tiene valores repetidos', (_nombre, valores) => {
     expect(new Set(valores).size).toBe(valores.length);
   });
@@ -14,6 +16,8 @@ describe('enums compartidos', () => {
     ['ESTADOS_PEDIDO', ESTADOS_PEDIDO],
     ['TIPOS_ENTREGA', TIPOS_ENTREGA],
     ['ROLES_ADMIN', ROLES_ADMIN],
+    ['ESTADOS_MESA', ESTADOS_MESA],
+    ['TIPOS_UNIDAD', TIPOS_UNIDAD],
   ])('%s usa MAYÚSCULAS_CON_GUION_BAJO (caben en VARCHAR(20))', (_nombre, valores) => {
     for (const valor of valores) {
       expect(valor).toMatch(/^[A-Z_]{1,20}$/);
@@ -23,5 +27,6 @@ describe('enums compartidos', () => {
   it('incluye los valores por defecto que usa la base de datos', () => {
     expect(ESTADOS_PEDIDO).toContain('PENDIENTE_PAGO');
     expect(ROLES_ADMIN).toContain('ADMIN');
+    expect(ESTADOS_MESA).toContain('LIBRE');
   });
 });

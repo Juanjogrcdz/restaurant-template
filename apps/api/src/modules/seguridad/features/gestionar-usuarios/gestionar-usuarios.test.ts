@@ -300,7 +300,7 @@ describe('Condición de carrera', () => {
   // Sin transacción desechable: dos peticiones simultáneas necesitan dos
   // conexiones reales. Los usuarios se crean y se borran al final.
   it('dos ADMIN se quitan el rol mutuamente A LA VEZ: solo uno lo logra', async () => {
-    const emails = ['carrera-a@prueba.test', 'carrera-b@prueba.test'] as const;
+    const emails = ['admin-a@carrera.test', 'admin-b@carrera.test'] as const;
     const app = await construirApp({ db, reloj });
     try {
       await db.delete(usuariosAdmin).where(inArray(usuariosAdmin.email, [...emails]));

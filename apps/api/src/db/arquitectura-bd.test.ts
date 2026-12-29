@@ -11,6 +11,7 @@ import { getTableName, type Table } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { cerrarConexion, db } from '../shared/db/cliente';
 import * as esquemaCatalogo from './schema/catalogo';
+import * as esquemaMesas from './schema/mesas';
 import * as esquemaPedidos from './schema/pedidos';
 import * as esquemaRestaurante from './schema/restaurante';
 import * as esquemaSeguridad from './schema/seguridad';
@@ -29,6 +30,7 @@ const DUENO_DE_TABLA = new Map<string, string>([
   ...tablasDe(esquemaSeguridad).map((t) => [t, 'seguridad'] as const),
   ...tablasDe(esquemaCatalogo).map((t) => [t, 'catalogo'] as const),
   ...tablasDe(esquemaPedidos).map((t) => [t, 'pedidos'] as const),
+  ...tablasDe(esquemaMesas).map((t) => [t, 'mesas'] as const),
 ]);
 
 interface FilaFk extends Record<string, unknown> {
@@ -52,8 +54,8 @@ afterAll(async () => {
 });
 
 describe('arquitectura de la base de datos', () => {
-  it('conoce al dueño de las 9 tablas del modelo', () => {
-    expect(DUENO_DE_TABLA.size).toBe(9);
+  it('conoce al dueño de las 11 tablas del modelo', () => {
+    expect(DUENO_DE_TABLA.size).toBe(11);
   });
 
   it('no tiene llaves foráneas entre módulos distintos (ADR-03)', async () => {

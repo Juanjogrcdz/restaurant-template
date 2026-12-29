@@ -202,7 +202,7 @@ describe('PUT /api/v1/auth/contrasena', () => {
 
 describe('Condición de carrera', () => {
   it('dos cambios A LA VEZ con la misma contraseña actual: solo uno gana (409 para el otro)', async () => {
-    const email = 'carrera-contrasena@prueba.test';
+    const email = 'contrasena@carrera.test';
     const app = await construirApp({ db, reloj });
     try {
       await borrarUsuarioDePrueba(db, email);
