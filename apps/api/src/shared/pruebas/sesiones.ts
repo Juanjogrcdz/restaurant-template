@@ -34,6 +34,11 @@ export async function crearUsuarioDePrueba(
 /**
  * Borra un usuario de prueba por email. Para las pruebas que usan conexiones
  * REALES (concurrencia), fuera de una transacción desechable.
+ *
+ * Esos usuarios se guardan DE VERDAD mientras dura la prueba y los demás
+ * archivos (que corren en paralelo) pueden verlos: usa el dominio
+ * `@carrera.test`, nunca `@prueba.test`, que es el que cuentan las pruebas de
+ * la lista del equipo.
  */
 export async function borrarUsuarioDePrueba(baseDeDatos: BaseDeDatos, email: string) {
   await baseDeDatos.delete(usuariosAdmin).where(eq(usuariosAdmin.email, email));
