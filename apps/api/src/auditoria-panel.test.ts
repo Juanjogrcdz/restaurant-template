@@ -48,6 +48,12 @@ const PERMISOS: Record<string, 'PUBLICA' | 'SOLO_ADMIN' | 'ADMIN_Y_OPERADOR'> = 
   'PATCH /api/v1/admin/uniones/:id/estado': 'ADMIN_Y_OPERADOR',
   'POST /api/v1/admin/uniones': 'ADMIN_Y_OPERADOR',
   'DELETE /api/v1/admin/uniones/:id': 'ADMIN_Y_OPERADOR',
+  // Reservas (App v1, fase 3)
+  'GET /api/v1/admin/reservas': 'ADMIN_Y_OPERADOR',
+  'POST /api/v1/admin/reservas': 'ADMIN_Y_OPERADOR',
+  'PUT /api/v1/admin/reservas/:id': 'ADMIN_Y_OPERADOR',
+  'PATCH /api/v1/admin/reservas/:id/estado': 'ADMIN_Y_OPERADOR',
+  'POST /api/v1/admin/reservas/:id/apartar': 'ADMIN_Y_OPERADOR',
 };
 
 let rutasDelPanel: { metodo: HTTPMethods; url: string }[] = [];
@@ -90,6 +96,8 @@ async function urlDeEjemplo(url: string, tx: typeof db) {
       // DELETE no lleva cuerpo que validar: con el id 0 (inválido) la ruta
       // responde 400 si el guardia la deja pasar, y no separa nada
       .replace('/uniones/:id', '/uniones/0')
+      // Igual: "apartar" tampoco tiene cuerpo, y un id que no es UUID da 400
+      .replace('/reservas/:id', '/reservas/0')
   );
 }
 

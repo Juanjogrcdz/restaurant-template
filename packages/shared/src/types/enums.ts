@@ -34,3 +34,7 @@ export type EstadoMesa = (typeof ESTADOS_MESA)[number];
 /** Qué es una unidad de servicio del salón. */
 export const TIPOS_UNIDAD = ['MESA', 'UNION'] as const;
 export type TipoUnidad = (typeof TIPOS_UNIDAD)[number];
+
+/** Ciclo de vida de una reserva. Ver docs/ESPECIFICACION_APP.md §2.5. */
+export const ESTADOS_RESERVA = ['PENDIENTE', 'LLEGO', 'NO_LLEGO', 'CANCELADA'] as const;
+export type EstadoReserva = (typeof ESTADOS_RESERVA)[number];

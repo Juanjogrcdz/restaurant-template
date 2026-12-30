@@ -2,6 +2,7 @@
 export * from './dinero/formatear-precio';
 export * from './dinero/unidades-minimas';
 export * from './mesas/maquina-de-estados';
+export * from './mesas/reservas';
 export * from './pedidos/maquina-de-estados';
 export * from './schemas/catalogo';
 export * from './schemas/catalogo-admin';

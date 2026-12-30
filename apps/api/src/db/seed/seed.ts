@@ -73,7 +73,7 @@ async function sembrar(): Promise<void> {
         plato_etiquetas, platos, etiquetas, categorias,
         horarios, configuracion_restaurante,
         usuarios_admin,
-        mesas, uniones
+        reserva_mesas, reservas, mesas, uniones
       restart identity cascade
     `);
 

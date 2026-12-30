@@ -54,8 +54,8 @@ afterAll(async () => {
 });
 
 describe('arquitectura de la base de datos', () => {
-  it('conoce al dueño de las 11 tablas del modelo', () => {
-    expect(DUENO_DE_TABLA.size).toBe(11);
+  it('conoce al dueño de las 13 tablas del modelo', () => {
+    expect(DUENO_DE_TABLA.size).toBe(13);
   });
 
   it('no tiene llaves foráneas entre módulos distintos (ADR-03)', async () => {

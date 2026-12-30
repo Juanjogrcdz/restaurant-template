@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { ESTADOS_MESA, TIPOS_UNIDAD } from '../types/enums';
+import { ESTADOS_MESA, ESTADOS_RESERVA, TIPOS_UNIDAD } from '../types/enums';
+import { horaSchema, telefonoSchema } from './comunes';
 
 /**
  * CONTRATOS HTTP del módulo mesas (docs/ESPECIFICACION_APP.md §3).
@@ -92,11 +93,6 @@ export const unidadDeServicioSchema = z.object({
   mesas: z.array(mesaDeUnidadSchema).min(1),
 });
 
-/** Respuesta de GET /admin/salon: la "foto" del salón, en el orden del salón. */
-export const salonSchema = z.object({
-  unidades: z.array(unidadDeServicioSchema),
-});
-
 // ─── Cambiar estado (#16) ───────────────────────────────────────────────────
 
 /**
@@ -128,6 +124,126 @@ export const unionEntradaSchema = z
   })
   .strict();
 
+// ─── Reservas (#18) ─────────────────────────────────────────────────────────
+
+/**
+ * Día del calendario "AAAA-MM-DD", que exista de verdad (rechaza 2026-02-30).
+ * Es un día en la zona horaria del RESTAURANTE, no del dispositivo.
+ */
+export const fechaSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato esperado AAAA-MM-DD')
+  .refine((fecha) => {
+    const dia = new Date(`${fecha}T00:00:00Z`);
+    return !Number.isNaN(dia.getTime()) && dia.toISOString().startsWith(fecha);
+  }, 'Esa fecha no existe');
+
+/** Texto opcional: ausente, "" o solo espacios equivalen a "sin valor" (null). */
+function opcional<T extends z.ZodType>(schema: T) {
+  return z.preprocess(
+    (valor) =>
+      valor === undefined || (typeof valor === 'string' && valor.trim() === '') ? null : valor,
+    schema.nullable(),
+  );
+}
+
+export const LIMITES_RESERVA = {
+  maxNombre: 100,
+  maxNotas: 255,
+  maxPersonas: 200,
+} as const;
+
+/**
+ * Cuerpo de POST /admin/reservas y PUT /admin/reservas/:id.
+ *
+ * La fecha y la hora se escriben como las dice el cliente por teléfono
+ * ("el 31 a las 7:30") y el SERVIDOR las convierte con la zona horaria del
+ * restaurante. Así no importa si la tableta tiene mal configurada su zona.
+ */
+export const reservaEntradaSchema = z
+  .object({
+    nombreCliente: z
+      .string()
+      .trim()
+      .min(2, 'Escribe el nombre de quien reserva')
+      .max(LIMITES_RESERVA.maxNombre)
+      .regex(sinCaracteresDeControl, 'El nombre tiene caracteres no permitidos'),
+    telefonoContacto: opcional(telefonoSchema('Escribe el teléfono')),
+    fecha: fechaSchema,
+    hora: horaSchema,
+    personas: z
+      .number('Escribe cuántas personas vienen')
+      .int('Las personas son un número entero')
+      .min(1, 'Al menos 1 persona')
+      .max(LIMITES_RESERVA.maxPersonas, `Máximo ${LIMITES_RESERVA.maxPersonas} personas`),
+    notas: opcional(z.string().trim().max(LIMITES_RESERVA.maxNotas)),
+    /** Las mesas que se le apartan. Si son varias, se unen al apartarlas o al llegar. */
+    mesaIds: z
+      .array(idSerialSchema)
+      .min(1, 'Asigna al menos una mesa')
+      .max(LIMITES_MESA.maxMesasPorUnion, `Máximo ${LIMITES_MESA.maxMesasPorUnion} mesas`)
+      .refine((ids) => new Set(ids).size === ids.length, 'Hay mesas repetidas'),
+  })
+  .strict();
+
+/** Cuerpo de PATCH /admin/reservas/:id/estado. Solo se sale de PENDIENTE. */
+export const cambioEstadoReservaSchema = z
+  .object({
+    estado: z.enum(['LLEGO', 'NO_LLEGO', 'CANCELADA'], 'Estado inválido'),
+  })
+  .strict();
+
+/** Parámetros de GET /admin/reservas?dia=AAAA-MM-DD (sin día: hoy, en la zona del restaurante). */
+export const agendaParametrosSchema = z.object({ dia: fechaSchema.optional() }).strict();
+
+export const reservaSchema = z.object({
+  id: z.uuid(),
+  nombreCliente: z.string(),
+  telefonoContacto: z.string().nullable(),
+  /** Día y hora en la zona del restaurante, como se anotaron. */
+  fecha: z.string(),
+  hora: z.string(),
+  /** El instante exacto (ISO 8601), para ordenar y calcular. */
+  fechaHora: z.iso.datetime({ offset: true }),
+  personas: z.number().int(),
+  notas: z.string().nullable(),
+  estado: z.enum(ESTADOS_RESERVA),
+  mesas: z.array(mesaDeUnidadSchema),
+  /** Pendiente y por empezar (o recién empezada): la agenda la resalta (ADR-29). */
+  esProxima: z.boolean(),
+});
+
+export const CODIGOS_ADVERTENCIA = ['CAPACIDAD_INSUFICIENTE', 'CRUCE_DE_RESERVAS'] as const;
+
+/** Un aviso que NO bloquea: la reserva se guardó, pero conviene revisarla. */
+export const advertenciaSchema = z.object({
+  codigo: z.enum(CODIGOS_ADVERTENCIA),
+  mensaje: z.string(),
+});
+
+/** Respuesta al crear o editar una reserva. */
+export const reservaGuardadaSchema = z.object({
+  reserva: reservaSchema,
+  advertencias: z.array(advertenciaSchema),
+});
+
+/** Respuesta de GET /admin/reservas: la agenda de un día. */
+export const agendaSchema = z.object({
+  dia: z.string(),
+  reservas: z.array(reservaSchema),
+});
+
+// ─── El salón completo (#15) ────────────────────────────────────────────────
+
+/**
+ * Respuesta de GET /admin/salon: la "foto" del salón (unidades en el orden del
+ * salón) y las reservas PENDIENTES de hoy, para tenerlas a la vista.
+ */
+export const salonSchema = z.object({
+  unidades: z.array(unidadDeServicioSchema),
+  reservasDeHoy: z.array(reservaSchema),
+});
+
 export type MesaEntrada = z.input<typeof mesaEntradaSchema>;
 export type OrdenMesas = z.infer<typeof ordenMesasSchema>;
 export type MesaAdmin = z.infer<typeof mesaAdminSchema>;
@@ -136,3 +252,9 @@ export type UnidadDeServicio = z.infer<typeof unidadDeServicioSchema>;
 export type Salon = z.infer<typeof salonSchema>;
 export type CambioEstadoMesa = z.infer<typeof cambioEstadoMesaSchema>;
 export type UnionEntrada = z.infer<typeof unionEntradaSchema>;
+export type ReservaEntrada = z.input<typeof reservaEntradaSchema>;
+export type CambioEstadoReserva = z.infer<typeof cambioEstadoReservaSchema>;
+export type Reserva = z.infer<typeof reservaSchema>;
+export type Advertencia = z.infer<typeof advertenciaSchema>;
+export type ReservaGuardada = z.infer<typeof reservaGuardadaSchema>;
+export type Agenda = z.infer<typeof agendaSchema>;

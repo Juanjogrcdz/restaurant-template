@@ -72,6 +72,15 @@ export function unirMesas(db: BaseDeDatos, entrada: UnionEntrada): Promise<Unida
 
 export async function separarUnion(db: BaseDeDatos, id: number): Promise<void> {
   await enTransaccion(db, async (tx) => {
+    // Orden global del módulo: primero las MESAS y después la UNIÓN (ver
+    // llevar-mesas.ts). "Llegó" bloquea en ese orden; si separar lo hiciera al
+    // revés, los dos podrían esperarse para siempre.
+    await tx
+      .select({ id: mesas.id })
+      .from(mesas)
+      .where(eq(mesas.unionId, id))
+      .orderBy(asc(mesas.id))
+      .for('update');
     // Bloquea la unión: si alguien la ocupa en este instante, una de las dos
     // operaciones espera a la otra y decide con el estado verdadero
     const [union] = await tx

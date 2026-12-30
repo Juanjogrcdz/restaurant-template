@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cambioEstadoMesaSchema, mesaEntradaSchema, unionEntradaSchema } from './mesas';
+import {
+  cambioEstadoMesaSchema,
+  cambioEstadoReservaSchema,
+  fechaSchema,
+  mesaEntradaSchema,
+  reservaEntradaSchema,
+  unionEntradaSchema,
+} from './mesas';
 
 describe('mesaEntradaSchema', () => {
   it('recorta el apodo y activa la mesa por defecto', () => {
@@ -55,5 +62,49 @@ describe('unionEntradaSchema', () => {
 
   it('rechaza ids que no caben en un INTEGER de PostgreSQL', () => {
     expect(unionEntradaSchema.safeParse({ mesaIds: [1, 2_147_483_648] }).success).toBe(false);
+  });
+});
+
+describe('reservaEntradaSchema', () => {
+  const valida = {
+    nombreCliente: 'Familia Gómez',
+    fecha: '2026-12-31',
+    hora: '19:30',
+    personas: 6,
+    mesaIds: [2, 4],
+  };
+
+  it('acepta lo mínimo; teléfono y notas vacíos quedan en null', () => {
+    expect(reservaEntradaSchema.parse({ ...valida, telefonoContacto: '  ', notas: '' })).toEqual({
+      ...valida,
+      telefonoContacto: null,
+      notas: null,
+    });
+  });
+
+  it.each([
+    ['fecha que no existe', { fecha: '2026-02-30' }],
+    ['fecha con otro formato', { fecha: '31/12/2026' }],
+    ['hora 24:00', { hora: '24:00' }],
+    ['0 personas', { personas: 0 }],
+    ['sin mesas', { mesaIds: [] }],
+    ['mesas repetidas', { mesaIds: [2, 2] }],
+    ['teléfono con letras', { telefonoContacto: 'llamar a Ana' }],
+    ['nombre de 1 letra', { nombreCliente: 'A' }],
+    ['campo de más', { estado: 'LLEGO' }],
+  ])('rechaza %s', (_caso, cambio) => {
+    expect(reservaEntradaSchema.safeParse({ ...valida, ...cambio }).success).toBe(false);
+  });
+
+  it('acepta el 29 de febrero solo en año bisiesto', () => {
+    expect(fechaSchema.safeParse('2028-02-29').success).toBe(true);
+    expect(fechaSchema.safeParse('2027-02-29').success).toBe(false);
+  });
+});
+
+describe('cambioEstadoReservaSchema', () => {
+  it('no deja volver a PENDIENTE', () => {
+    expect(cambioEstadoReservaSchema.safeParse({ estado: 'PENDIENTE' }).success).toBe(false);
+    expect(cambioEstadoReservaSchema.safeParse({ estado: 'LLEGO' }).success).toBe(true);
   });
 });

@@ -2,7 +2,7 @@
 
 > Complementa a [`ESPECIFICACION.md`](ESPECIFICACION.md), que sigue siendo la fuente de verdad del sistema. Todo lo que allí se exige (módulos aislados, sin FK entre módulos, `TIMESTAMPTZ`, `CHECK` además de Zod, JSON en camelCase, pruebas de integración por slice, concurrencia explícita) **aplica igual aquí**. Este documento solo agrega lo nuevo: el módulo `mesas`, los slices #14–#20 y los ADR 24–29.
 >
-> **Estado:** fase 2 construida (tablas `mesas` y `uniones`, slices #14–#17). Las reservas (`reservas`, `reserva_mesas`) llegan en la fase 3.
+> **Estado:** fases 2 y 3 construidas (tablas `mesas`, `uniones`, `reservas` y `reserva_mesas`; slices #14–#18). Sigue la fase 4: tiempo real (#19).
 
 ## 1. Propósito y alcance
 
@@ -86,6 +86,8 @@ La capacidad y el nombre de la unión **no se guardan**: se calculan de sus mesa
 
 **`reserva_mesas`**: `reserva_id UUID REFERENCES reservas(id) ON DELETE CASCADE`, `mesa_id INTEGER REFERENCES mesas(id) ON DELETE RESTRICT`, `PRIMARY KEY (reserva_id, mesa_id)`.
 
+Índices: `reservas(fecha_hora)` (agenda del día y cruces) y `reserva_mesas(mesa_id)` ("¿qué reservas usan la M4?"). `CHECK` de `reservas`: nombre no vacío, personas entre 1 y 200, estado válido.
+
 > **¿Por qué la reserva apunta a mesas y no a una unión?** Las uniones son temporales: se arman cuando llega el grupo y se deshacen cuando se va. Una reserva para el sábado no puede depender de una unión que hoy no existe. La reserva guarda **qué mesas** se apartaron, y al marcar **Llegó** el sistema las une si son varias (§2.4).
 
 ### 2.3 Máquina de estados de una unidad de servicio (mesa suelta o unión)
@@ -112,7 +114,8 @@ LIBRE ──► RESERVADA ──► OCUPADA ──► LIBRE
 1. **Unir** exige **2 o más** mesas, todas **activas**, **sueltas** y **LIBRES**. La unión nace **LIBRE**. Las mesas se juntan antes de sentar al grupo.
 2. Una mesa pertenece **como máximo a una** unión a la vez.
 3. **Separar** exige que la unión esté **LIBRE**. En una transacción, sus mesas quedan sueltas y LIBRES y luego la unión se borra (la FK `ON DELETE RESTRICT` obliga a soltarlas primero).
-4. Unir y separar tocan **varias filas**: se bloquean con `FOR UPDATE` **en orden de id**, como en ADR-19. Sin eso, dos dispositivos que unen M2-M4 y M4-M5 al mismo tiempo dejarían la M4 en dos uniones. Se probará con dos peticiones simultáneas.
+4. Unir y separar tocan **varias filas**: se bloquean con `FOR UPDATE` **en orden de id**, como en ADR-19. Sin eso, dos dispositivos que unen M2-M4 y M4-M5 al mismo tiempo dejarían la M4 en dos uniones. Probado con dos peticiones simultáneas.
+   **Orden global de bloqueo del módulo:** primero la **reserva** (si la hay), luego las **mesas** (por id) y al final las **uniones** (por id). Unir, separar, Apartar y Llegó siguen ese orden; si dos operaciones bloquearan en órdenes distintos, podrían esperarse para siempre (*deadlock*).
 5. No se puede desactivar una mesa unida ni una mesa ocupada o reservada.
 
 ### 2.5 Reglas de reservas
@@ -122,13 +125,15 @@ LIBRE ──► RESERVADA ──► OCUPADA ──► LIBRE
 | PENDIENTE | LLEGO, NO_LLEGO, CANCELADA |
 | LLEGO · NO_LLEGO · CANCELADA | — (finales) |
 
-- **Crear:** nombre, personas, fecha y hora (no en el pasado, con un margen de 15 min) y **al menos una mesa activa**. El teléfono y las notas son opcionales.
-- **Editar:** solo mientras está `PENDIENTE` (cambiar hora, personas o mesas).
+- **Crear:** nombre, personas, fecha y hora (no en el pasado, con un margen de 15 min → si no, `422 RESERVA_EN_EL_PASADO`) y **al menos una mesa activa** (si no, `404 MESA_NO_ENCONTRADA`). El teléfono y las notas son opcionales. Quien la anota queda en `creado_por`.
+- **Fecha y hora "de pared".** El cliente envía `{ fecha: "2026-12-31", hora: "19:30" }`, como lo dice quien llama, y **el servidor** las convierte en un instante con la `zona_horaria` del restaurante (leída por `restauranteContract`, nunca de su tabla). Así no importa si la tableta tiene mal configurada su zona. Las respuestas traen `fecha` y `hora` locales y `fechaHora` en ISO 8601.
+- **Editar:** solo mientras está `PENDIENTE` (cambiar hora, personas o mesas). Si ya se cerró → `409 RESERVA_CERRADA` con `estadoActual`. Corregir datos de una reserva cuya hora ya pasó se permite; moverla a otra hora en el pasado, no.
 - **Avisos, no bloqueos.** La API responde con `advertencias` y el personal decide:
   - `CAPACIDAD_INSUFICIENTE`: las personas superan la suma de capacidades (a veces se agrega una silla);
   - `CRUCE_DE_RESERVAS`: otra reserva `PENDIENTE` usa alguna de esas mesas en una ventana de **±2 horas**.
-- **Apartar mesas** (botón de la agenda): pasa las mesas asignadas a **RESERVADA**. Si son varias y están sueltas y libres, primero las une. Es manual (ADR-29).
-- **Llegó:** la reserva pasa a `LLEGO`, y sus mesas (o su unión) pasan a **OCUPADA**. Si eran varias y no estaban unidas, se unen en la misma transacción. Si alguna está ocupada por otro cliente → `409 MESAS_NO_DISPONIBLES`, sin cambiar nada.
+- **Apartar mesas** (botón de la agenda): pasa las mesas asignadas a **RESERVADA**. Si son varias y están sueltas y libres, primero las une. Es manual (ADR-29). Responde la unidad resultante; apartar dos veces no crea otra unión.
+- **Llegó:** la reserva pasa a `LLEGO`, y sus mesas (o su unión) pasan a **OCUPADA**. Si eran varias y no estaban unidas, se unen en la misma transacción. Si alguna está ocupada por otro cliente → `409 MESAS_NO_DISPONIBLES`, sin cambiar nada. Tocar "Llegó" dos veces responde `200` sin volver a tocar las mesas.
+- **Cómo se llevan las mesas a RESERVADA u OCUPADA** (función pura `planearMesas`): una mesa suelta → se cambia; todas en **la misma** unión → se cambia la unión; varias sueltas → se unen. Una mesa ya `RESERVADA` se acepta (se asume que es para esta reserva). Es `409 MESAS_NO_DISPONIBLES`, con un mensaje que nombra las mesas, si alguna está ocupada, retirada, o si están **repartidas** (unas unidas con otras mesas): eso lo resuelve una persona separando o cambiando las mesas de la reserva.
 - **No llegó / Cancelada:** si sus mesas (o su unión) están **RESERVADAS**, vuelven a **LIBRE**. La unión se conserva; separarla es otra acción. El estado de la mesa no dice para qué reserva se apartó: si dos reservas cruzadas comparten mesa, el aviso `CRUCE_DE_RESERVAS` ya lo advirtió al crearlas.
 - **Datos personales (Ley 1581):** nombre y teléfono solo los ve el personal con sesión. El teléfono es opcional. Las rutas de reservas no registran la query de la URL en los logs (ADR-21). La depuración de reservas antiguas queda pendiente para una versión posterior.
 
@@ -155,7 +160,7 @@ Las rutas usan el límite por usuario del panel (ADR-22). Toda escritura avisa a
 | 15 | mesas | ver-salon | ADMIN, OPERADOR `GET /api/v1/admin/salon` | "Foto" del salón: unidades de servicio (mesas sueltas y uniones con nombre, capacidad y estado) en `orden_visual`, y las reservas `PENDIENTE` de hoy. Es lo que la app vuelve a pedir cuando llega un aviso en vivo. |
 | 16 | mesas | cambiar-estado-unidad | ADMIN, OPERADOR `PATCH /api/v1/admin/mesas/:id/estado`, `PATCH /api/v1/admin/uniones/:id/estado` | `{ desde, estado }` con la máquina de §2.3. Una mesa unida → `409 MESA_UNIDA` (se cambia su unión). |
 | 17 | mesas | unir-y-separar | ADMIN, OPERADOR `POST /api/v1/admin/uniones`, `DELETE /api/v1/admin/uniones/:id` | `{ mesaIds }` con las reglas de §2.4. Errores: `409 MESA_NO_DISPONIBLE` (alguna no está suelta y libre), `404 MESA_NO_ENCONTRADA` (no existe o está retirada) y, al separar, `409 UNION_EN_USO` (la unión está ocupada o reservada). |
-| 18 | mesas | gestionar-reservas | ADMIN, OPERADOR `GET /api/v1/admin/reservas?dia=AAAA-MM-DD`, `POST`, `PUT /:id`, `PATCH /:id/estado`, `POST /:id/apartar` | Agenda por día (en la zona del restaurante), alta, edición, Llegó / No llegó / Cancelada y "Apartar mesas" (§2.5). Respuestas con `advertencias`. |
+| 18 | mesas | gestionar-reservas | ADMIN, OPERADOR `GET /api/v1/admin/reservas?dia=AAAA-MM-DD`, `POST`, `PUT /:id`, `PATCH /:id/estado`, `POST /:id/apartar` | Agenda por día (de medianoche a medianoche en la zona del restaurante; sin `dia`, hoy), alta y edición (`{ reserva, advertencias }`), Llegó / No llegó / Cancelada y "Apartar mesas" (§2.5). Errores: `404 RESERVA_NO_ENCONTRADA`, `404 MESA_NO_ENCONTRADA`, `409 RESERVA_CERRADA`, `409 MESAS_NO_DISPONIBLES`, `422 RESERVA_EN_EL_PASADO`. Cada reserva trae `esProxima` (ADR-29). |
 | 19 | mesas | salon-en-vivo | ADMIN, OPERADOR `GET /api/v1/admin/salon/eventos` | Canal **SSE** (ADR-24). Envía `evento: salon` con un número de versión cada vez que algo cambia, y un latido cada 25 s. |
 | 20 | seguridad | iniciar-sesion-movil | Público `POST /api/v1/auth/login-movil` | Igual que #11 (mismas validaciones, mismo límite de 5 intentos por IP, misma cuenta desactivada → `403`), pero responde `{ token, venceEn }` en el cuerpo en vez de una cookie (ADR-26). |
 
