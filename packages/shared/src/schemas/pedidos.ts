@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ESTADOS_PEDIDO, TIPOS_ENTREGA } from '../types/enums';
 import { dineroSchema } from './catalogo';
+import { telefonoSchema } from './comunes';
 
 /**
  * Código público del pedido: PED- + 5 caracteres de un alfabeto sin símbolos
@@ -43,16 +44,7 @@ export const itemPedidoSchema = z.object({
 export const crearPedidoSchema = z
   .object({
     nombreCliente: z.string().trim().min(2, 'Escribe tu nombre').max(100),
-    telefonoContacto: z
-      .string()
-      .trim()
-      .min(1, 'Escribe tu teléfono')
-      .max(25)
-      .regex(/^\+?[\d\s()-]+$/, 'Solo números, espacios, +, - y paréntesis')
-      .refine((telefono) => {
-        const digitos = telefono.replace(/\D/g, '').length;
-        return digitos >= 7 && digitos <= 15;
-      }, 'El teléfono debe tener entre 7 y 15 dígitos'),
+    telefonoContacto: telefonoSchema(),
     tipoEntrega: z.enum(TIPOS_ENTREGA),
     direccionEntrega: textoOpcional(300),
     notasGenerales: textoOpcional(500),

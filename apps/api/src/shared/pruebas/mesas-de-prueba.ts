@@ -5,7 +5,7 @@
  */
 import type { EstadoMesa, RolAdmin } from '@restaurante/shared';
 import { eq, inArray, sql } from 'drizzle-orm';
-import { mesas, uniones } from '../../db/schema/mesas';
+import { mesas, reservas, uniones } from '../../db/schema/mesas';
 import { type BaseDeDatos, db } from '../db/cliente';
 import { comoUsuario, type Pedir } from './sesiones';
 import { enTransaccionDesechable } from './transaccion-desechable';
@@ -41,6 +41,8 @@ export async function prepararSalon(
   definiciones: { apodo: string; capacidad?: number; estado?: EstadoMesa; activa?: boolean }[],
 ): Promise<Record<string, MesaDePrueba>> {
   await tomarTurnoDelSalon(tx);
+  // Las reservas primero: reserva_mesas no deja borrar una mesa reservada
+  await tx.delete(reservas);
   await tx.delete(mesas);
   await tx.delete(uniones);
   if (definiciones.length === 0) return {};
@@ -94,9 +96,10 @@ export function conSalon(
   rol: RolAdmin | null,
   definiciones: Parameters<typeof prepararSalon>[1],
   prueba: (tx: BaseDeDatos, pedir: Pedir, mesas: Record<string, MesaDePrueba>) => Promise<void>,
+  reloj?: () => Date,
 ): Promise<void> {
   return enTransaccionDesechable(db, async (tx) => {
     const creadas = await prepararSalon(tx, definiciones);
-    await comoUsuario(tx, rol, (pedir) => prueba(tx, pedir, creadas));
+    await comoUsuario(tx, rol, (pedir) => prueba(tx, pedir, creadas), reloj);
   });
 }

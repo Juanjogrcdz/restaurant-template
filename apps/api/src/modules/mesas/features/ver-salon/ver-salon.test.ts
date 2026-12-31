@@ -55,6 +55,7 @@ describe('GET /api/v1/admin/salon', () => {
               estado: 'LIBRE',
             }),
           ],
+          reservasDeHoy: [],
         });
       });
     });
@@ -64,7 +65,7 @@ describe('GET /api/v1/admin/salon', () => {
     await enTransaccionDesechable(db, async (tx) => {
       await prepararSalon(tx, []);
       await comoUsuario(tx, 'ADMIN', async (pedir) => {
-        expect((await pedir(verSalon)).json()).toEqual({ unidades: [] });
+        expect((await pedir(verSalon)).json()).toEqual({ unidades: [], reservasDeHoy: [] });
       });
     });
   });

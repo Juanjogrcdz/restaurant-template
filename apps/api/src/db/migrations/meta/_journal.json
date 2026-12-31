@@ -36,6 +36,13 @@
       "when": 1798562697369,
       "tag": "0004_modulo_mesas",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798667732109,
+      "tag": "0005_reservas",
+      "breakpoints": true
     }
   ]
 }
