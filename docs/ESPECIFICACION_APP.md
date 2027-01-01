@@ -2,7 +2,7 @@
 
 > Complementa a [`ESPECIFICACION.md`](ESPECIFICACION.md), que sigue siendo la fuente de verdad del sistema. Todo lo que allí se exige (módulos aislados, sin FK entre módulos, `TIMESTAMPTZ`, `CHECK` además de Zod, JSON en camelCase, pruebas de integración por slice, concurrencia explícita) **aplica igual aquí**. Este documento solo agrega lo nuevo: el módulo `mesas`, los slices #14–#20 y los ADR 24–29.
 >
-> **Estado:** fases 2 y 3 construidas (tablas `mesas`, `uniones`, `reservas` y `reserva_mesas`; slices #14–#18). Sigue la fase 4: tiempo real (#19).
+> **Estado:** fases 2, 3 y 4 construidas (tablas `mesas`, `uniones`, `reservas` y `reserva_mesas`; slices #14–#19). Pendiente de la fase 4: medir el SSE a través de Vercel ya desplegado (§7). Sigue la fase 5: panel web.
 
 ## 1. Propósito y alcance
 
@@ -161,7 +161,7 @@ Las rutas usan el límite por usuario del panel (ADR-22). Toda escritura avisa a
 | 16 | mesas | cambiar-estado-unidad | ADMIN, OPERADOR `PATCH /api/v1/admin/mesas/:id/estado`, `PATCH /api/v1/admin/uniones/:id/estado` | `{ desde, estado }` con la máquina de §2.3. Una mesa unida → `409 MESA_UNIDA` (se cambia su unión). |
 | 17 | mesas | unir-y-separar | ADMIN, OPERADOR `POST /api/v1/admin/uniones`, `DELETE /api/v1/admin/uniones/:id` | `{ mesaIds }` con las reglas de §2.4. Errores: `409 MESA_NO_DISPONIBLE` (alguna no está suelta y libre), `404 MESA_NO_ENCONTRADA` (no existe o está retirada) y, al separar, `409 UNION_EN_USO` (la unión está ocupada o reservada). |
 | 18 | mesas | gestionar-reservas | ADMIN, OPERADOR `GET /api/v1/admin/reservas?dia=AAAA-MM-DD`, `POST`, `PUT /:id`, `PATCH /:id/estado`, `POST /:id/apartar` | Agenda por día (de medianoche a medianoche en la zona del restaurante; sin `dia`, hoy), alta y edición (`{ reserva, advertencias }`), Llegó / No llegó / Cancelada y "Apartar mesas" (§2.5). Errores: `404 RESERVA_NO_ENCONTRADA`, `404 MESA_NO_ENCONTRADA`, `409 RESERVA_CERRADA`, `409 MESAS_NO_DISPONIBLES`, `422 RESERVA_EN_EL_PASADO`. Cada reserva trae `esProxima` (ADR-29). |
-| 19 | mesas | salon-en-vivo | ADMIN, OPERADOR `GET /api/v1/admin/salon/eventos` | Canal **SSE** (ADR-24). Envía `evento: salon` con un número de versión cada vez que algo cambia, y un latido cada 25 s. |
+| 19 | mesas | salon-en-vivo | ADMIN, OPERADOR `GET /api/v1/admin/salon/eventos` | Canal **SSE** (ADR-24). Al conectar envía `retry: 3000` y la versión actual; luego `event: salon` / `data: {"version":N}` con cada cambio, y un latido (`: latido`) cada 25 s. **Toda escritura exitosa** (2xx) de `/admin/mesas`, `/admin/uniones` y `/admin/reservas` avisa, en el gancho `onResponse` (después de confirmar la transacción); se decide por prefijo, así una ruta nueva avisa sola. El servidor cierra el canal al vencer la sesión o a los 10 min, y el cliente se reconecta pasando otra vez por el guardia. Máximo 5 canales por usuario → `429 DEMASIADAS_CONEXIONES`. Responde con `Cache-Control: no-store`, `X-Accel-Buffering: no` y `Connection: close` (al terminar, la conexión no queda en espera; si quedara, el apagado del servidor se quedaría esperándola). Al apagar el servidor se cierran todos los canales. |
 | 20 | seguridad | iniciar-sesion-movil | Público `POST /api/v1/auth/login-movil` | Igual que #11 (mismas validaciones, mismo límite de 5 intentos por IP, misma cuenta desactivada → `403`), pero responde `{ token, venceEn }` en el cuerpo en vez de una cookie (ADR-26). |
 
 ---
@@ -202,6 +202,49 @@ No se avanza de fase sin confirmación del Arquitecto. Cada fase con pruebas el 
 | 6 | Sesión móvil (#20), Capacitor y APK en un teléfono real | Guardia con cookie y con token; revocación también en la app; CORS solo para el origen de la app |
 
 Al cerrar la fase 6, versión **`v1.1.0`**: según SemVer, se agregan funciones sin romper nada de lo existente.
+
+## 7. Verificación del SSE a través de Vercel (fase 4)
+
+**Lo que dice la documentación de Vercel** ([changelog del 8 de mayo de 2025](https://vercel.com/changelog/cdn-origin-timeout-increased-to-two-minutes)): en una reescritura hacia un servidor externo, Vercel espera **hasta 120 s el primer byte**, y después la respuesta puede durar más de dos minutos *"as long as it continues sending data at least once every 120 seconds"*. Aplica a **todos los planes**. Por eso el canal envía la versión al conectar (primer byte inmediato) y un latido cada 25 s (muy por debajo de 120 s).
+
+**Lo que la documentación NO dice:** si Vercel entrega los mensajes en cuanto llegan o los acumula (*buffering*). Eso se mide con la API ya desplegada, en la consola del navegador (F12) sobre el panel en Vercel, con sesión iniciada:
+
+```js
+// 1) Escucha el canal y muestra cada trozo con el segundo en que llegó
+const t0 = Date.now();
+const r = await fetch('/api/v1/admin/salon/eventos');
+console.log('estado', r.status, r.headers.get('content-type'));
+const lector = r.body.getReader();
+const dec = new TextDecoder();
+(async () => {
+  for (;;) {
+    const { value, done } = await lector.read();
+    const s = ((Date.now() - t0) / 1000).toFixed(1);
+    if (done) { console.log(`cerrado a los ${s} s`); break; }
+    console.log(`${s} s`, JSON.stringify(dec.decode(value)));
+  }
+})();
+```
+
+```js
+// 2) En OTRA pestaña: cambia una mesa (y vuelve a correrlo para dejarla como estaba)
+const { unidades } = await (await fetch('/api/v1/admin/salon')).json();
+const m = unidades.find((u) => u.tipo === 'MESA');
+await fetch(`/api/v1/admin/mesas/${m.id}/estado`, {
+  method: 'PATCH',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ desde: m.estado, estado: m.estado === 'LIBRE' ? 'OCUPADA' : 'LIBRE' }),
+});
+```
+
+| Qué se mide | Resultado esperado | Resultado real |
+|---|---|---|
+| Primer mensaje | `retry` y la versión, en menos de 1 s | *pendiente* |
+| Aviso de un cambio (paso 2) | Llega en ~1 s (sin *buffering*) | *pendiente* |
+| Latidos | Cada ~25 s, también pasados los 120 s | *pendiente* |
+| Cierre | A los 600 s (10 min), lo cierra el servidor | *pendiente* |
+
+**Si Vercel acumula los mensajes:** el panel web sigue con *polling* cada 10 s (ya probado) y el SSE queda para la app, que llama directo a Render (ADR-26).
 
 ### Fuera de alcance de la App v1
 Pedidos en mesa, asistencia, inventario (App v2) · reservas en línea por parte de clientes · cambios automáticos por hora · modo sin conexión · notificaciones push · publicación en Google Play.

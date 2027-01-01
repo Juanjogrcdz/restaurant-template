@@ -54,7 +54,17 @@ const PERMISOS: Record<string, 'PUBLICA' | 'SOLO_ADMIN' | 'ADMIN_Y_OPERADOR'> = 
   'PUT /api/v1/admin/reservas/:id': 'ADMIN_Y_OPERADOR',
   'PATCH /api/v1/admin/reservas/:id/estado': 'ADMIN_Y_OPERADOR',
   'POST /api/v1/admin/reservas/:id/apartar': 'ADMIN_Y_OPERADOR',
+  // Tiempo real (App v1, fase 4)
+  'GET /api/v1/admin/salon/eventos': 'ADMIN_Y_OPERADOR',
 };
+
+/**
+ * Canales en vivo (SSE): si el guardia deja pasar, la respuesta NO termina, y
+ * app.inject() esperaría para siempre. Aquí solo se prueba que sin sesión
+ * responden 401; que ADMIN y OPERADOR sí entran lo prueba
+ * salon-en-vivo.test.ts con una conexión real.
+ */
+const CANALES_EN_VIVO = new Set(['GET /api/v1/admin/salon/eventos']);
 
 let rutasDelPanel: { metodo: HTTPMethods; url: string }[] = [];
 let rutasProtegidas: typeof rutasDelPanel = [];
@@ -132,6 +142,7 @@ describe('Auditoría: rutas del panel', () => {
     await enTransaccionDesechable(db, (tx) =>
       comoUsuario(tx, 'OPERADOR', async (pedir) => {
         for (const { metodo, url } of rutasProtegidas) {
+          if (CANALES_EN_VIVO.has(`${metodo} ${url}`)) continue;
           // Cuerpo vacío: si el guardia deja pasar, la validación responde 400
           // (o 200 en las lecturas) y nada cambia
           const respuesta = await pedir({
@@ -155,6 +166,7 @@ describe('Auditoría: rutas del panel', () => {
     await enTransaccionDesechable(db, (tx) =>
       comoUsuario(tx, 'ADMIN', async (pedir) => {
         for (const { metodo, url } of rutasProtegidas) {
+          if (CANALES_EN_VIVO.has(`${metodo} ${url}`)) continue;
           const respuesta = await pedir({
             method: metodo,
             url: await urlDeEjemplo(url, tx),

@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
 import { registrarModuloCatalogo } from './modules/catalogo';
 import { crearCatalogoContract } from './modules/catalogo/contracts/catalogo-contract';
 import { registrarModuloMesas } from './modules/mesas';
+import type { OpcionesDelCanal } from './modules/mesas/features/salon-en-vivo/salon-en-vivo';
 import { registrarModuloPedidos } from './modules/pedidos';
 import { registrarModuloRestaurante } from './modules/restaurante';
 import { crearRestauranteContract } from './modules/restaurante/contracts/restaurante-contract';
@@ -41,6 +42,8 @@ interface OpcionesApp {
    * el futuro) en vez de depender de una lista escrita a mano.
    */
   alRegistrarRuta?: (ruta: RouteOptions) => void;
+  /** Opcional, para pruebas: latido, duración y tope de conexiones del salón en vivo (#19). */
+  salonEnVivo?: OpcionesDelCanal;
 }
 
 /**
@@ -64,6 +67,7 @@ export async function construirApp({
   destinoDeLogs,
   nivelDeLogs = 'error',
   alRegistrarRuta,
+  salonEnVivo,
 }: OpcionesApp): Promise<FastifyInstance> {
   const dependencias: Dependencias = { db, reloj };
 
@@ -156,7 +160,7 @@ export async function construirApp({
   registrarModuloRestaurante(app, dependencias, contratos);
   registrarModuloCatalogo(app, dependencias, contratos);
   registrarModuloPedidos(app, dependencias, contratos);
-  registrarModuloMesas(app, dependencias, contratos);
+  registrarModuloMesas(app, dependencias, contratos, salonEnVivo);
 
   return app;
 }
